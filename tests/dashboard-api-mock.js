@@ -8,7 +8,8 @@ window.fetch = async input => {
   const humidity = {code: 'HR', label: 'Humidité relative', unit: '%HR', icon: 'humidity'};
   const from = url.searchParams.get('from'), to = url.searchParams.get('to');
   const values = {
-    session: {username: 'admin', role: 'admin'}, 'lorawan/settings': {}, icons: [],
+    session: {username: 'admin', role: 'admin'}, 'lorawan/settings': {},
+    icons: [{id: 'temperature', label: 'Température'}, {id: 'humidity', label: 'Humidité'}, {id: 'other', label: 'Divers'}],
     profiles: [{id: 'TEST', name: 'Profil test', mappings: [{path: '/temperature', code: 'TMP'}]}],
     'lorawan/devices': [device], 'zigbee/devices': [],
     'zigbee/discovered': [{sensorId: 'z:00124b0000000001', topic: 'salon/sonde'}],

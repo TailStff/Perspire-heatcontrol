@@ -14,9 +14,10 @@ function editQuantity(q, creating = false) {
   setQuantityIcon(q?.icon || 'other');
   closeIconPicker(); notice(''); renderQuantities();
   $('#quantity-dialog').showModal();
-  (creating ? f.code : f.label).focus({preventScroll: true});
+  (creating ? f.code : f.label).focus({ preventScroll: true });
 }
 let activeIcon = -1;
+
 function setQuantityIcon(id) {
   const icon = state.icons.find(i => i.id === id) || state.icons.find(i => i.id === 'other');
   if (!icon) return;
@@ -25,6 +26,14 @@ function setQuantityIcon(id) {
   for (const option of $('#icon-options').children)
     option.setAttribute('aria-selected', String(option.dataset.icon === icon.id));
 }
+
+function closeIconPicker() {
+  $('#icon-options').hidden = true;
+  $('#icon-select').setAttribute('aria-expanded', 'false');
+  $('#icon-select').removeAttribute('aria-activedescendant');
+  activeIcon = -1;
+}
+
 function activateIcon(index) {
   const options = [...$('#icon-options').children];
   if (!options.length) return;
@@ -33,55 +42,75 @@ function activateIcon(index) {
   $('#icon-select').setAttribute('aria-activedescendant', options[activeIcon].id);
   options[activeIcon].scrollIntoView({block: 'nearest'});
 }
-function closeIconPicker() {
-  $('#icon-options').hidden = true;
-  $('#icon-select').setAttribute('aria-expanded', 'false');
-  $('#icon-select').removeAttribute('aria-activedescendant');
-  activeIcon = -1;
-}
+
 function openIconPicker() {
   if (!state.icons.length) return;
-  $('#icon-options').hidden = false;
-  $('#icon-select').setAttribute('aria-expanded', 'true');
-  activateIcon(Math.max(0, state.icons.findIndex(i => i.id === fields($('#quantity-form')).icon.value)));
+  const picker = $('#icon-picker'), button = $('#icon-select'), options = $('#icon-options');
+  const bounds = $('#quantity-dialog').getBoundingClientRect();
+  const anchor = picker.getBoundingClientRect();
+  const below = bounds.bottom - anchor.bottom - 8, above = anchor.top - bounds.top - 8;
+  const opensUp = below < 230 && above > below;
+  picker.classList.toggle('opens-up', opensUp);
+  options.style.maxHeight = Math.max(40, Math.min(230, opensUp ? above : below)) + 'px';
+  options.hidden = false;
+  button.setAttribute('aria-expanded', 'true');
+  const index = state.icons.findIndex(i => i.id === fields($('#quantity-form')).icon.value);
+  activateIcon(Math.max(0, index));
 }
+
 function chooseIcon(index) {
   if (state.icons[index]) setQuantityIcon(state.icons[index].id);
   closeIconPicker();
-  $('#icon-select').focus();
+  $('#icon-select').focus({preventScroll: true});
 }
+
 $('#icon-select').onclick = () => {
   if ($('#icon-options').hidden) openIconPicker(); else closeIconPicker();
 };
-$('#icon-select').onkeydown = event => {
+$('#icon-select').addEventListener('keydown', event => {
   const open = !$('#icon-options').hidden;
-  if (['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' ', 'Escape'].includes(event.key)) {
-    if (event.key === 'Escape') { if (open) { event.preventDefault(); closeIconPicker(); } return; }
+  if (event.key === 'Tab') { closeIconPicker(); return; }
+  if (event.key === 'Escape' && open) {
+    event.preventDefault(); closeIconPicker(); return;
+  }
+  if (['Enter', ' '].includes(event.key)) {
     event.preventDefault();
-    if (!open) { openIconPicker(); return; }
-    if (event.key === 'Enter' || event.key === ' ') chooseIcon(activeIcon);
+    if (open) chooseIcon(activeIcon); else openIconPicker();
+    return;
+  }
+  if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+    event.preventDefault();
+    if (!open) openIconPicker();
     else if (event.key === 'Home') activateIcon(0);
     else if (event.key === 'End') activateIcon(state.icons.length - 1);
     else activateIcon(activeIcon + (event.key === 'ArrowDown' ? 1 : -1));
-  } else if (event.key === 'Tab') closeIconPicker();
-  else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    return;
+  }
+  if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
     const normalize = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const index = state.icons.findIndex(i => normalize(i.label).startsWith(normalize(event.key)));
-    if (index >= 0) { event.preventDefault(); if (!open) openIconPicker(); activateIcon(index); }
+    if (index >= 0) {
+      event.preventDefault();
+      if (!open) openIconPicker();
+      activateIcon(index);
+    }
   }
-};
+});
+$('#icon-select').addEventListener('blur', closeIconPicker);
 document.addEventListener('pointerdown', event => {
   if (!$('#icon-picker').contains(event.target)) closeIconPicker();
 });
+
 async function reloadIcons() {
   state.icons = await api('icons');
   const options = $('#icon-options');
   options.replaceChildren();
   state.icons.forEach((icon, index) => {
-    const option = document.createElement('li');
+    const option = document.createElement('div');
     option.id = 'icon-option-' + index;
     option.dataset.icon = icon.id;
     option.setAttribute('role', 'option');
+    option.setAttribute('aria-selected', 'false');
     option.append(iconImage(icon.id), document.createTextNode(icon.label));
     option.onpointerdown = event => event.preventDefault();
     option.onclick = () => chooseIcon(index);
@@ -131,20 +160,39 @@ async function reloadQuantities(render = true) {
   state.quantities = await api('quantities');
   if (render) renderQuantities();
 }
+
 $('#quantity-form').onsubmit = action(async () => {
-  const f = fields($('#quantity-form'));
-  if (!f.code.value) throw new Error('Renseignez le code de la grandeur.');
-  if (creatingQuantity && state.quantities.some(q => q.code === f.code.value.trim()))
-    throw new Error('Ce code de grandeur existe déjà.');
-  const minimum = f.display_min.value === '' ? null : f.display_min.valueAsNumber;
-  const maximum = f.display_max.value === '' ? null : f.display_max.valueAsNumber;
-  if ((minimum !== null && !Number.isFinite(minimum)) || (maximum !== null && !Number.isFinite(maximum)) ||
-      (minimum !== null && maximum !== null && minimum >= maximum))
-    throw new Error('Le minimum doit être inférieur au maximum et les bornes doivent être des nombres finis.');
-  const q = {code: f.code.value.trim(), label: f.label.value.trim(), unit: f.unit.value.trim(), icon: f.icon.value,
-    display_min: minimum, display_max: maximum};
-  await api('quantities', creatingQuantity ? 'POST' : 'PUT', q);
-  await reloadQuantities();
-  editingQuantityCode = q.code; $('#quantity-dialog').close();
-  notice('Grandeur sauvegardée.');
+
+  $('#save-quantity').disabled = true;
+
+  try {
+    const f = fields($('#quantity-form'));
+
+    /// Validates the input fields for creating or editing a quantity, ensuring that the code is provided, unique if creating, and that the display minimum and maximum values are valid numbers with the minimum less than the maximum.
+    if (!f.code.value)
+      throw new Error('Renseignez le code de la grandeur.');
+
+    if (creatingQuantity && state.quantities.some(q => q.code === f.code.value.trim()))
+      throw new Error('Ce code de grandeur existe déjà.');
+
+    const minimum = f.display_min.value === '' ? null : f.display_min.valueAsNumber;
+    const maximum = f.display_max.value === '' ? null : f.display_max.valueAsNumber;
+    if ((minimum !== null && !Number.isFinite(minimum)) || (maximum !== null && !Number.isFinite(maximum)) || (minimum !== null && maximum !== null && minimum >= maximum))
+      throw new Error('Le minimum doit être inférieur au maximum et les bornes doivent être des nombres finis.');
+
+    /// Constructs a quantity object with the provided code, label, unit, icon, and display bounds, then sends it to the server via an API call to create or update the quantity. After the operation, it reloads the quantities, closes the dialog, and displays a notice indicating that the quantity has been saved.
+    const q = {
+      code: f.code.value.trim(), label: f.label.value.trim(), unit: f.unit.value.trim(), icon: f.icon.value,
+      display_min: minimum, display_max: maximum
+    };
+
+    await api('quantities', creatingQuantity ? 'POST' : 'PUT', q);
+    await reloadQuantities();
+    editingQuantityCode = q.code; $('#quantity-dialog').close();
+    notice('Grandeur sauvegardée.');
+  }
+  finally {
+
+    $('#save-quantity').disabled = false;
+  }
 });

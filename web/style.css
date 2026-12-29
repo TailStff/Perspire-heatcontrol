@@ -750,11 +750,6 @@ nav {
 
 /* Grandeurs et sélection des icônes */
 
-#quantity-dialog #icon-options {
-  position: static;
-  margin: .2rem 0 0;
-}
-
 #quantity-rows .editing-quantity {
   background: #e4f3f8;
 }
@@ -801,7 +796,7 @@ nav {
   font-weight: 400;
 }
 
-#icon-selected,#icon-options li {
+#icon-selected,#icon-options [role=option] {
   display: flex;
   align-items: center;
   gap: .55rem;
@@ -819,33 +814,35 @@ nav {
 
 #icon-options {
   position: absolute;
-  top: 100%;
+  top: calc(100% + .2rem);
   left: 0;
   right: 0;
   z-index: 2;
-  list-style: none;
-  margin: .2rem 0 0;
-  padding: .25rem;
-  background: white;
-  border: 1px solid #aebdca;
-  border-radius: 6px;
-  box-shadow: 0 4px 12px #17334b26;
-  max-height: 230px;
   overflow: auto;
+  padding: .25rem;
+  background: #fff;
+  border: 1px solid #aebdca;
+  border-radius: 5px;
+  box-shadow: 0 4px 12px #17334b26;
   font-weight: 400;
 }
 
-#icon-options li {
-  padding: .35rem .5rem;
+.icon-picker.opens-up #icon-options {
+  top: auto;
+  bottom: calc(100% + .2rem);
+}
+
+#icon-options [role=option] {
+  padding: .3rem .5rem;
   border-radius: 4px;
   cursor: pointer;
 }
 
-#icon-options li[aria-selected=true] {
+#icon-options [aria-selected=true] {
   font-weight: 600;
 }
 
-#icon-options li:hover,#icon-options li.is-active {
+#icon-options [role=option]:hover,#icon-options .is-active {
   background: #e4f3f8;
 }
 

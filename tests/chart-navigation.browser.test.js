@@ -49,6 +49,17 @@ test('drag handles and restore dashboard charts after tab changes in Chromium', 
     const endpoint = await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => reject(new Error('Chromium startup timed out')), 15000);
       browser.once('error', error => { clearTimeout(timeout); reject(error); });
+      // Windows Chromium may write the endpoint to DevToolsActivePort instead of stderr.
+      const pollEndpoint = async () => {
+        for (let i = 0; i < 140; i++) {
+          try {
+            const [port, endpoint] = (await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).trim().split(/\r?\n/);
+            if (port && endpoint) { clearTimeout(timeout); resolve('ws://127.0.0.1:' + port + endpoint); return; }
+          } catch { /* The browser has not created the file yet. */ }
+          await pause(100);
+        }
+      };
+      void pollEndpoint();
       browser.stderr.on('data', chunk => {
         const match = /DevTools listening on (ws:\/\/[^\s]+)/.exec(String(chunk));
         if (match) { clearTimeout(timeout); resolve(match[1]); }
@@ -190,6 +201,20 @@ test('drag handles and restore dashboard charts after tab changes in Chromium', 
     await waitFor("document.querySelector('#statistics-total').textContent === '3'");
     assert.equal(await evaluate("document.querySelector('#statistics-zigbee').textContent"), '1');
     assert.equal(await evaluate("document.querySelectorAll('#statistics-rows tr').length"), 2);
+    await evaluate("document.querySelector('[data-admin-tab=quantities]').click()");
+    await waitFor("!document.querySelector('#quantities').hidden");
+    await evaluate("document.querySelector('#new-quantity').click()");
+    await waitFor("document.querySelector('#quantity-dialog').open");
+    const quantityHeight = await evaluate("document.querySelector('#quantity-dialog').getBoundingClientRect().height");
+    await evaluate("document.querySelector('#icon-select').click()");
+    await waitFor("!document.querySelector('#icon-options').hidden");
+    assert.equal(await evaluate("document.querySelector('#quantity-dialog').getBoundingClientRect().height"), quantityHeight);
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('#icon-options')).position"), 'absolute');
+    await evaluate("document.querySelector('#icon-options [data-icon=humidity]').click()");
+    await waitFor("document.querySelector('#icon-options').hidden");
+    assert.equal(await evaluate("document.querySelector('#quantity-form [name=icon]').value"), 'humidity');
+    assert.equal(await evaluate("document.querySelector('#quantity-dialog').open"), true);
+    await evaluate("document.querySelector('#cancel-quantity').click()");
     await evaluate("document.querySelector('[data-admin-tab=profiles]').click()");
     await waitFor("!document.querySelector('#profiles').hidden");
     await evaluate("document.querySelector('#new-profile').click()");
