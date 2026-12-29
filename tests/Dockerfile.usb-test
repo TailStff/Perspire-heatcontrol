@@ -1,0 +1,6 @@
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+WORKDIR /test
+COPY host/usb-helper.py host/usb-helper.py
+COPY tests/test_usb_helper.py tests/test_usb_helper.py
+RUN python3 -B tests/test_usb_helper.py

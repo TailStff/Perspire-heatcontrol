@@ -1,0 +1,6 @@
+FROM heat-control:0.1
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+COPY host/usb-helper.py /test/host/usb-helper.py
+COPY tests/test_usb_integration.py /test/test_usb_integration.py
+ENTRYPOINT ["python3", "-B", "/test/test_usb_integration.py"]

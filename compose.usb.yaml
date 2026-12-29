@@ -1,0 +1,9 @@
+services:
+  heat-control:
+    volumes:
+      - type: bind
+        source: /run/heat-control-usb
+        target: /run/heat-control-usb
+        read_only: true
+        bind:
+          create_host_path: false

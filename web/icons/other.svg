@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" role="img">
+  <title>Divers</title>
+  <rect x="1" y="1" width="46" height="46" rx="11" fill="#edf1f5"/>
+  <g stroke="#506477" stroke-width="2.5" stroke-linejoin="round" fill="none">
+    <rect x="10" y="10" width="11" height="11" rx="2"/>
+    <rect x="27" y="10" width="11" height="11" rx="2"/>
+    <rect x="10" y="27" width="11" height="11" rx="2"/>
+    <rect x="27" y="27" width="11" height="11" rx="2"/>
+  </g>
+</svg>

@@ -1,0 +1,50 @@
+# C++ responsibilities
+
+## Storage
+
+`Store` owns the LoRaWAN and Zigbee databases and exposes repositories. It controls their lifetime and does not implement SQL operations.
+
+| Component | Responsibility |
+| --- | --- |
+| `Database` | Own the SQLite connection, initialize and validate the schema, and provide the shared mutex. |
+| `ConfigurationRepository` | Read and update MQTT settings, profiles, devices and quantities. Validate configuration before writing it. |
+| `UserRepository` | Persist accounts and enforce account integrity rules, including keeping an active administrator. |
+| `MeasurementStore` | Record decoded measurements, retrieve recent rows and stream CSV exports. |
+| `MeasurementRepository` | Execute time-range aggregation queries using a separate read-only connection. |
+
+Repository operations lock the shared database mutex while using the connection. CSV exports and aggregation queries use separate read-only connections so they do not hold that mutex while reading. The database and repositories must outlive their callers.
+
+Device deletion checks the measurement count inside a write transaction. Devices with history require explicit permission to delete their measurements. The device and its history are then removed atomically. Disabling a device keeps its history available.
+
+## Sensor models
+
+`Sensor` owns the shared name, color and enabled state and provides the
+polymorphic identifier, source and dashboard representation. `LoraWanSensor`
+adds the DevEUI and JSON profile. `ZigbeeSensor` adds the IEEE address,
+friendly topic and a shared profile reference. Each repository retains its existing
+storage format. `Store::sensors()` returns both types through the common
+interface for the dashboard. Both protocols use the same profile registry and
+JSON Pointer decoder. Zigbee profile references are stored as a JSON object in
+the existing mappings column. Inline mapping arrays are rejected.
+Public IDs use `l:<16 lowercase hex digits>` or `z:<16 lowercase hex digits>`.
+Native addresses are translated at protocol and storage boundaries.
+
+## Services
+
+`Auth` manages sessions, login throttling and account operations through `UserRepository`. Password hashing lives in `security.*`. `MqttService` owns the shared connection and worker behavior. Its LoRaWAN and Zigbee derived classes specialize subscriptions and ingestion. `ingest_frame` handles LoRaWAN; Zigbee resolves the configured topic to an IEEE address. `decode_object` maps JSON fields to numeric values. `MeasurementQueryService` validates query limits and combines the two sources. `SensorMeasurements` combines recent rows and streams a common CSV format.
+
+`HttpServer` owns the HTTPS server and wires its components together. `HttpAccess` applies request access rules and registers session routes. `http/resource_routes.*` registers account and configuration endpoints, and `http/measurement_routes.*` handles series queries. Static assets, status, recent measurements and USB endpoints are registered by the server. The USB adapter communicates with the host helper and streams CSV data from `SensorMeasurements`.
+
+`main.cpp` handles command-line modes, startup and shutdown. It owns the lifetime of the store, MQTT service and HTTP server. The database schema remains fixed and is checked when the store opens.
+
+## Backups
+
+`BackupService` exports a consistent SQLite read snapshot to a private temporary JSON Lines file. The first line is a versioned manifest with section counts and a UTC creation time. Records follow in dependency order, and the final line contains a SHA-256 checksum of the preceding lines, including their line endings. The checksum detects corruption and does not authenticate or encrypt the file.
+
+The HTTP routes stream uploads and downloads through temporary files. Files are limited to 512 MiB and available disk space, with 32 MiB reserved. Temporary files are removed when the request or download finishes. Backups can contain MQTT credentials and password hashes and must be stored securely.
+
+Restoration validates the archive before applying selected sections in one write transaction. The Zigbee database is attached when its sections are restored. Configuration rows are merged by identifier. Selecting a history section replaces that source’s measurements. Referenced profiles, devices and quantities must exist or be included in the restore. The acting administrator must remain active. Restoring users invalidates all sessions, and restoring MQTT settings reconnects the corresponding client. Only backup version 4 is accepted. SQLite WAL does not guarantee atomic recovery across attached databases after a host crash.
+
+## Helpers
+
+`common.*` groups shared JSON types, identifier validation, UTC timestamps and file reading. `http/http_utils.hpp` contains JSON response and parameter helpers. `database/sqlite_statement.hpp` and `database/sqlite_reader.*` contain reusable SQLite utilities. Helpers used by a single component, such as CSV escaping or device color selection, remain private to that component.

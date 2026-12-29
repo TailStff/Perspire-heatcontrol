@@ -1,0 +1,18 @@
+services:
+  heat-control:
+    build: .
+    image: heat-control:0.1
+    container_name: heat-control
+    labels:
+      org.perspire.service: heat-control
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - heat-control-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  heat-control-data:

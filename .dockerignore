@@ -1,0 +1,6 @@
+build
+.git
+*.tar
+*.tar.gz
+*.sqlite*
+data
