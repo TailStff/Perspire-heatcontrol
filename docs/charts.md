@@ -96,4 +96,4 @@ uses the original samples and omits synthetic segments. The input is not modifie
 
 ## Tests
 
-Run `node --test heat-control/tests/test-charts.js` from the workspace root. The tests cover interpolation, bounds, gap policy, tick generation, drawing modes, legend state and highlighting.
+Run `node --test heat-control/tests/charts.test.js` from the workspace root. The tests cover interpolation, bounds, gap policy, tick generation, drawing modes, legend state and highlighting.

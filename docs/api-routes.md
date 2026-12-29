@@ -26,8 +26,6 @@ bounds). Omitted fields are rejected.
 Preview accepts `frame` and `mappings`. LoRaWAN unwraps the ChirpStack
 `object` field when present; Zigbee reads the message root.
 
-The original unprefixed LoRaWAN paths `/api/settings`, `/api/status`,
-`/api/devices`, `/api/devices/deletion-info`, `/api/devices/delete` and
-`/api/preview` remain aliases for existing clients. New clients should use
-the prefixed paths. Shared resources such as profiles, quantities, dashboard,
-measurements, users, backups and USB retain their existing paths.
+Use the protocol-prefixed paths for all LoRaWAN and Zigbee operations. Shared
+resources such as profiles, quantities, dashboard, measurements, users, backups
+and USB retain their existing paths.

@@ -83,7 +83,7 @@ with tempfile.TemporaryDirectory() as output:
                 else:
                     raise RuntimeError("HTTPS did not start")
                 api("lorawan/devices", {"sensorId": "l:a840411e1e5b6cb1", "name": "=Sonde", "profile": "LHT52", "color": "#12ab34", "enabled": True}, "PUT")
-                with sqlite3.connect("/data/heat-control.sqlite") as db:
+                with sqlite3.connect("/data/heat-control.sqlite.lorawan") as db:
                     db.executemany("INSERT INTO measurements(timestamp_utc,deveui,type,value) VALUES(?,?,?,?)", [
                         ("2026-01-01T00:00:00.000Z", "a840411e1e5b6cb1", "TMP", 21.4),
                         ("2026-01-01T00:00:00.000Z", "a840411e1e5b6cb1", "HR", 40)])
@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory() as output:
                 expect_status(403, lambda: api("users", client=viewer))
                 expect_status(403, lambda: api("lorawan/settings", client=viewer))
                 expect_status(403, lambda: api("lorawan/devices", {"sensorId": "l:0000000000000001"}, "PUT", viewer))
-                expect_status(403, lambda: api("settings", client=viewer))
+                expect_status(404, lambda: api("settings"))
                 expect_status(403, lambda: api("history/statistics", client=viewer))
                 expect_status(403, lambda: api("usb/export", {"id": "test"}, client=viewer))
                 expect_status(400, lambda: api("users/delete", {"username": "admin"}))

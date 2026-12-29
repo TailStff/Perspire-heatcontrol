@@ -92,8 +92,6 @@ $('#quantity-form').onsubmit = action(async () => {
 
   try {
     const f = fields($('#quantity-form'));
-
-    /// Validates the input fields for creating or editing a quantity, ensuring that the code is provided, unique if creating, and that the display minimum and maximum values are valid numbers with the minimum less than the maximum.
     if (!f.code.value)
       throw new Error('Renseignez le code de la grandeur.');
 
@@ -104,8 +102,6 @@ $('#quantity-form').onsubmit = action(async () => {
     const maximum = f.display_max.value === '' ? null : f.display_max.valueAsNumber;
     if ((minimum !== null && !Number.isFinite(minimum)) || (maximum !== null && !Number.isFinite(maximum)) || (minimum !== null && maximum !== null && minimum >= maximum))
       throw new Error('Le minimum doit être inférieur au maximum et les bornes doivent être des nombres finis.');
-
-    /// Constructs a quantity object with the provided code, label, unit, icon, and display bounds, then sends it to the server via an API call to create or update the quantity. After the operation, it reloads the quantities, closes the dialog, and displays a notice indicating that the quantity has been saved.
     const q = {
       code: f.code.value.trim(), label: f.label.value.trim(), unit: f.unit.value.trim(), icon: f.icon.value,
       display_min: minimum, display_max: maximum

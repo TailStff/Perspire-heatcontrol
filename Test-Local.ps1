@@ -155,14 +155,20 @@ try {
     }
     $series = Invoke-TestApi $seriesQuery
     if ($series.series[0].name -ne 'Sonde renommée') { throw 'Nom de sonde non actualisé.' }
+    # Unprefixed LoRaWAN routes have been removed.
+    foreach ($oldPath in @('settings', 'status', 'devices', 'devices/deletion-info')) {
+        $response = Invoke-WebRequest -Uri "$base/api/$oldPath" -WebSession $webSession -SkipCertificateCheck -SkipHttpErrorCheck
+        if ([int]$response.StatusCode -ne 404) { throw "Ancienne route encore disponible : $oldPath" }
+    }
+    foreach ($oldPath in @('preview', 'devices/delete')) {
+        $response = Invoke-WebRequest -Uri "$base/api/$oldPath" -Method POST -ContentType 'application/json' -Body '{}' -WebSession $webSession -SkipCertificateCheck -SkipHttpErrorCheck
+        if ([int]$response.StatusCode -ne 404) { throw "Ancienne route encore disponible : $oldPath" }
+    }
     $preview = @(Invoke-TestApi 'lorawan/preview' 'POST' @{
         frame = @{ object = @{ TempC_SHT = 19.5 } }
         mappings = @(@{path='/TempC_SHT'; code='TMP'})
     })
     if ($preview.Count -ne 1 -or $preview[0].value -ne 19.5) { throw 'Aperçu JSON incorrect.' }
-    if ((Invoke-TestApi 'settings').host -ne $broker -or @(Invoke-TestApi 'devices').Count -ne 1) {
-        throw 'Alias LoRaWAN historiques incorrects.'
-    }
     $zigbeePreview = @(Invoke-TestApi 'zigbee/preview' 'POST' @{
         frame = @{ temperature = 22.5; object = @{ temperature = 99 } }
         mappings = @(@{path='/temperature'; code='TMP'})

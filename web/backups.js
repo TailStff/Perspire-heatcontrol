@@ -1,16 +1,16 @@
 'use strict';
 
 const backupSections = [
-
   ['users', 'Utilisateurs'],
   ['quantities', 'Grandeurs'], ['profiles', 'Profils JSON'],
-  ['lorawan_devices', 'Sondes LoRaWAN'],  ['lorawan_history', 'Historique LoRaWAN'], ['lorawan_mqtt', 'Configuration MQTT LoRaWAN'],
-  ['zigbee_devices', 'Sondes Zigbee'], ['zigbee_history', 'Historique Zigbee'], ['zigbee_mqtt', 'Configuration MQTT Zigbee']
+  ['lorawan_devices', 'Sondes LoRaWAN'], ['lorawan_history', 'Historique LoRaWAN'],
+  ['lorawan_mqtt', 'Configuration MQTT LoRaWAN'],
+  ['zigbee_devices', 'Sondes Zigbee'], ['zigbee_history', 'Historique Zigbee'],
+  ['zigbee_mqtt', 'Configuration MQTT Zigbee']
 ];
 
 let backupFile = null, backupManifest = null, backupBusy = false;
 
-/// Populates the given container with checkboxes for the given backup sections, using the given defaults.
 function backupOptions(container, sections, defaults = []) {
   container.replaceChildren();
   for (const [key, label] of backupSections) {
@@ -23,29 +23,21 @@ function backupOptions(container, sections, defaults = []) {
     container.append(item);
   }
 }
-
-/// Returns the list of selected backup sections from the given container.
 function backupSelection(container) {
   return [...container.querySelectorAll('input:checked')].map(box => box.value);
 }
-
-/// Updates the state of the backup buttons based on the current selections and busy state.
 function updateBackupButtons() {
   $('#backup-create').disabled = backupBusy || !backupSelection($('#backup-create-sections')).length;
   $('#backup-restore').disabled = backupBusy || !backupManifest || !$('#backup-confirm').checked ||
     !backupSelection($('#backup-restore-sections')).length;
   $('#backup-file').disabled = backupBusy;
 }
-
-/// Sets the busy state of the backup operations, updating the UI accordingly.
 function setBackupBusy(busy, message = '') {
   backupBusy = busy;
   $('#backup-status').textContent = message;
   document.querySelectorAll('#backups .backup-options input, #backup-confirm').forEach(box => { box.disabled = busy; });
   updateBackupButtons();
 }
-
-/// Uploads the given file to the server for inspection or restoration, returning the server's response.
 async function backupUpload(path, file) {
   const response = await fetch('/api/backups/' + path, {
     method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file
@@ -66,8 +58,6 @@ $('#backup-file').onchange = action(async () => {
   $('#backup-status').textContent = ''; updateBackupButtons();
   await inspectBackup();
 });
-
-/// Handles the submission of the backup creation form, sending the selected sections to the server and triggering a download of the resulting backup file.
 $('#backup-create-form').onsubmit = action(async () => {
   const sections = backupSelection($('#backup-create-sections'));
   if (backupBusy || !sections.length) return;
@@ -88,8 +78,6 @@ $('#backup-create-form').onsubmit = action(async () => {
     setBackupBusy(false, 'Sauvegarde téléchargée.');
   } catch (error) { setBackupBusy(false, ''); throw error; }
 });
-
-/// Handles the inspection of the uploaded backup file, verifying its manifest and updating the UI accordingly.
 async function inspectBackup() {
   const file = $('#backup-file').files[0];
   if (!file || backupBusy) return;
@@ -113,8 +101,6 @@ async function inspectBackup() {
     setBackupBusy(false, ''); throw error;
   }
 }
-
-/// Handles the submission of the backup restoration form, sending the selected sections and the uploaded backup file to the server for restoration.
 $('#backup-restore-form').onsubmit = action(async () => {
   const sections = backupSelection($('#backup-restore-sections'));
   if (backupBusy || !backupFile || !backupManifest || !sections.length || !$('#backup-confirm').checked) return;
