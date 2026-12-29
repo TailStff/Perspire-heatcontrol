@@ -21,17 +21,17 @@ void register_resource_routes(httplib::Server& server,Store& store,Auth& auth,Ht
     server.Get("/api/dashboard",[&store](const auto&,auto& res){handle(res,[&]{
         json devices=json::array();
         for (const auto& sensor : store.sensors()) devices.push_back(sensor->summary());
-        return json{{"quantities",store.configuration().quantities()},{"devices",std::move(devices)}};
+        return json{{"quantities",store.catalog().quantities()},{"devices",std::move(devices)}};
     });});
-    server.Get("/api/profiles",[&store](const auto&,auto& res){handle(res,[&]{return store.configuration().profiles();});});
+    server.Get("/api/profiles",[&store](const auto&,auto& res){handle(res,[&]{return store.catalog().profiles();});});
     server.Put("/api/profiles",[&store](const auto& req,auto& res){handle(res,[&]{
-        store.configuration().save_profile(json::parse(req.body)); return json{{"ok",true}};
+        store.catalog().save_profile(json::parse(req.body)); return json{{"ok",true}};
     });});
-    server.Get("/api/quantities",[&store](const auto&,auto& res){handle(res,[&]{return store.configuration().quantities();});});
+    server.Get("/api/quantities",[&store](const auto&,auto& res){handle(res,[&]{return store.catalog().quantities();});});
     server.Post("/api/quantities",[&store](const auto& req,auto& res){handle(res,[&]{
-        store.configuration().save_quantity(json::parse(req.body),true); return json{{"ok",true}};
+        store.catalog().save_quantity(json::parse(req.body),true); return json{{"ok",true}};
     });});
     server.Put("/api/quantities",[&store](const auto& req,auto& res){handle(res,[&]{
-        store.configuration().save_quantity(json::parse(req.body)); return json{{"ok",true}};
+        store.catalog().save_quantity(json::parse(req.body)); return json{{"ok",true}};
     });});
 }

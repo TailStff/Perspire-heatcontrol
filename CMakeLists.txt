@@ -17,9 +17,11 @@ add_executable(heat-control
     src/decoder.cpp
     src/ingestion.cpp
     src/database/database.cpp
-    src/configuration_repository.cpp
+    src/catalog_repository.cpp
+    src/lorawan/lorawan_repository.cpp
     src/user_repository.cpp
-    src/measurements/measurement_store.cpp
+    src/measurements/lorawan_measurement_store.cpp
+    src/measurements/measurement_rows.cpp
     src/mqtt.cpp
     src/mqtt_sources.cpp
     src/zigbee/zigbee_repository.cpp
@@ -39,6 +41,8 @@ add_executable(heat-control
     src/http/access_control.cpp
     src/http/measurement_routes.cpp
     src/backup/backup_service.cpp
+    src/backup/backup_format.cpp
+    src/backup/backup_validation.cpp
     src/http/backup_routes.cpp
     tests/self_test.cpp
 )

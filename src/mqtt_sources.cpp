@@ -3,7 +3,7 @@
 #include "ingestion.hpp"
 #include "decoder.hpp"
 
-json LoraWanMqttService::connection_settings() { return store_.configuration().settings(); }
+json LoraWanMqttService::connection_settings() { return store_.lorawan().settings(); }
 bool LoraWanMqttService::ingest(const std::string&,const std::string&,const json& payload,bool) {
     return ingest_frame(store_,payload)!=0;
 }
@@ -52,7 +52,7 @@ bool ZigbeeMqttService::ingest(const std::string& filter,const std::string& topi
     if (retained || relative.rfind("bridge/",0)==0 || !payload.is_object()) return false;
     auto device=store_.zigbee().device_for_topic(relative);
     if (!device) return false;
-    const auto mappings=store_.configuration().profile_mappings(device->profile());
+    const auto mappings=store_.catalog().profile_mappings(device->profile());
     auto values=decode_object(payload,mappings,false);
     return store_.zigbee().record(device->ieee(),utc_now(),values)!=0;
 }

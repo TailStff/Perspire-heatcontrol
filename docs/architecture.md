@@ -7,9 +7,12 @@
 | Component | Responsibility |
 | --- | --- |
 | `Database` | Own the SQLite connection, initialize and validate the schema, and provide the shared mutex. |
-| `ConfigurationRepository` | Read and update MQTT settings, profiles, devices and quantities. Validate configuration before writing it. |
+| `CatalogRepository` | Read, validate and update profiles and quantities shared by both protocols. |
+| `LoraWanRepository` | Manage LoRaWAN settings and devices in the LoRaWAN database. |
+| `ZigbeeRepository` | Manage Zigbee settings, devices and measurement writes in the Zigbee database. |
 | `UserRepository` | Persist accounts and enforce account integrity rules, including keeping an active administrator. |
-| `MeasurementStore` | Record decoded measurements, retrieve recent rows and stream CSV exports. |
+| `LoraWanMeasurementStore` | Record decoded LoRaWAN measurements. |
+| `measurement_rows` | Read recent rows and stream the common CSV format from either protocol database. |
 | `MeasurementRepository` | Execute time-range aggregation queries using a separate read-only connection. |
 
 Repository operations lock the corresponding database mutex while using the connection. Profile and quantity references across databases are validated by the application because SQLite foreign keys cannot cross database files. Each protocol enforces its local measurement-to-device foreign key. CSV exports and aggregation queries use separate read-only connections. The databases and repositories must outlive their callers.
@@ -41,11 +44,11 @@ Native addresses are translated at protocol and storage boundaries.
 
 ## Backups
 
-`BackupService` exports a consistent SQLite read snapshot to a private temporary JSON Lines file. The first line is a versioned manifest with section counts and a UTC creation time. Records follow in dependency order, and the final line contains a SHA-256 checksum of the preceding lines, including their line endings. The checksum detects corruption and does not authenticate or encrypt the file.
+`BackupService` coordinates database readers and restoration. `backup_format` owns the archive layout, manifest, checksum and streaming format. `backup_validation` checks application rules and references during restoration. Each database has its own read snapshot; snapshots across databases are not established atomically. The archive is written to a private temporary JSON Lines file. The first line is a versioned manifest with section counts and a UTC creation time. Records follow in dependency order, and the final line contains a SHA-256 checksum of the preceding lines, including their line endings. The checksum detects corruption and does not authenticate or encrypt the file.
 
 The HTTP routes stream uploads and downloads through temporary files. Files are limited to 512 MiB and available disk space, with 32 MiB reserved. Temporary files are removed when the request or download finishes. Backups can contain MQTT credentials and password hashes and must be stored securely.
 
-Restoration validates the archive before applying selected sections in one write transaction. The Zigbee database is attached when its sections are restored. Configuration rows are merged by identifier. Selecting a history section replaces that source’s measurements. Referenced profiles, devices and quantities must exist or be included in the restore. The acting administrator must remain active. Restoring users invalidates all sessions, and restoring MQTT settings reconnects the corresponding client. Only backup version 6 is accepted. Protocol-specific sections use the lorawan_ and zigbee_ prefixes. SQLite WAL does not guarantee atomic recovery across attached databases after a host crash.
+Restoration validates the archive before applying selected sections in one write transaction. The LoRaWAN and Zigbee databases are attached when their sections are restored. Configuration rows are merged by identifier. Selecting a history section replaces that source’s measurements. Referenced profiles, devices and quantities must exist or be included in the restore. The acting administrator must remain active. Restoring users invalidates all sessions, and restoring MQTT settings reconnects the corresponding client. Only backup version 6 is accepted. Protocol-specific sections use the lorawan_ and zigbee_ prefixes. SQLite WAL does not guarantee atomic recovery across attached databases after a host crash.
 
 ## Helpers
 

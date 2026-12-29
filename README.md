@@ -11,8 +11,10 @@ La configuration des sondes Zigbee, les identifiants, les sauvegardes et l’exp
 | `src/main.cpp` | Démarrage, arrêt et signaux du service |
 | `src/mqtt.*` | Connexion MQTT, abonnement, reconnexion et état |
 | `src/store.hpp` et `src/database/database.*` | Composition des dépôts et connexion SQLite |
-| `src/configuration_repository.*` et `src/user_repository.*` | Configuration et comptes |
-| `src/measurements/measurement_store.*` | Historisation et export CSV |
+| `src/catalog_repository.*` et `src/user_repository.*` | Profils, grandeurs et comptes |
+| `src/lorawan/lorawan_repository.*`, `src/zigbee/zigbee_repository.*` | Configuration et sondes par protocole |
+| `src/measurements/lorawan_measurement_store.*`, `src/measurements/measurement_rows.*` | Écriture LoRaWAN, lecture et export CSV communs |
+| `src/backup/backup_format.*`, `src/backup/backup_validation.*`, `src/backup/backup_service.*` | Format, validation et restauration des sauvegardes |
 | `src/decoder.*` | Décodage des champs JSON et correspondances |
 | `src/ingestion.*` | Association des trames aux sondes et historisation |
 | `src/http_server.*` | Serveur HTTPS et routes de l’API |

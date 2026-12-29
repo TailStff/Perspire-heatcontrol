@@ -1,5 +1,6 @@
 #include "measurements/sensor_measurements.hpp"
 #include "measurements/csv.hpp"
+#include "measurements/measurement_rows.hpp"
 #include "store.hpp"
 #include <algorithm>
 #include <set>
@@ -25,9 +26,9 @@ json SensorMeasurements::recent(int limit,const std::vector<std::string>& codes,
     for (const auto& code : codes) if (!valid_code(code)) throw std::invalid_argument("Grandeur invalide.");
     Selection selection(sensors);
     json rows=json::array();
-    if (sensors.empty() || !selection.lora.empty()) rows=store_.measurements().recent(limit,codes,selection.lora);
+    if (sensors.empty() || !selection.lora.empty()) rows=measurement_rows::recent(store_.lorawan_database(),measurement_rows::Source::LoraWan,limit,codes,selection.lora);
     if (sensors.empty() || !selection.zigbee.empty())
-        for (auto& row : store_.zigbee().recent(limit,codes,selection.zigbee)) rows.push_back(std::move(row));
+        for (auto& row : measurement_rows::recent(store_.zigbee_database(),measurement_rows::Source::Zigbee,limit,codes,selection.zigbee)) rows.push_back(std::move(row));
     std::stable_sort(rows.begin(),rows.end(),[](const auto& a,const auto& b) {
         return a.at("timestamp_utc").template get<std::string>()>b.at("timestamp_utc").template get<std::string>();
     });
@@ -40,14 +41,14 @@ void SensorMeasurements::export_csv(const std::vector<std::string>& codes,const 
     for (const auto& code : codes) if (!valid_code(code)) throw std::invalid_argument("Grandeur invalide.");
     Selection selection(sensors);
     write(csv_header);
-    // Both source exporters stream the same format. Drop their individual headers.
-    auto stream=[&](auto& source,const auto& ids) {
+    // Each store streams the same CSV format; emit the header only once.
+    auto stream=[&](Database& database,measurement_rows::Source source,const auto& ids) {
         bool header=true;
-        source.export_csv(codes,ids,[&](const std::string& part) {
+        measurement_rows::export_csv(database.path(),source,codes,ids,[&](const std::string& part) {
             if (header) { header=false; return; }
             write(part);
         });
     };
-    if (!selection.lora.empty()) stream(store_.measurements(),selection.lora);
-    if (!selection.zigbee.empty()) stream(store_.zigbee(),selection.zigbee);
+    if (!selection.lora.empty()) stream(store_.lorawan_database(),measurement_rows::Source::LoraWan,selection.lora);
+    if (!selection.zigbee.empty()) stream(store_.zigbee_database(),measurement_rows::Source::Zigbee,selection.zigbee);
 }

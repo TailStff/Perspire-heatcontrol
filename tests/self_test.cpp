@@ -1,5 +1,6 @@
 #include "self_test.hpp"
 #include "store.hpp"
+#include "measurements/measurement_rows.hpp"
 #include "ingestion.hpp"
 #include "measurements/measurement_query_service.hpp"
 #include "measurements/sensor_measurements.hpp"
@@ -63,8 +64,8 @@ void test_zigbee() {
     if (!native_rejected) throw std::runtime_error("Adresse native acceptée par l’API.");
     {
         Store source(source_path), target(target_path);
-        source.configuration().save_device(test_device({{"deveui",lora},{"name","LoRa"},{"profile","LHT52"}}));
-        source.measurements().record_measurements(lora,"2026-01-01T10:00:00.000Z",
+        source.lorawan().save_device(test_device({{"deveui",lora},{"name","LoRa"},{"profile","LHT52"}}));
+        source.lorawan_measurements().record_measurements(lora,"2026-01-01T10:00:00.000Z",
             [](const json&){return MeasurementValues{{"TMP",20}};});
         auto device=json{{"ieee",ieee},{"name","Zigbee"},{"topic","salon/sonde"},{"color","#123abc"},{"profile","LHT52"},
             {"enabled",true},{"mappings",json::array({{{"path","/temperature"},{"code","TMP"}}})}};
@@ -73,11 +74,11 @@ void test_zigbee() {
         catch (const std::invalid_argument&) { inline_rejected=true; }
         if (!inline_rejected) throw std::runtime_error("Correspondances directes Zigbee acceptées.");
         // Both protocols reference the same profile registry.
-        source.configuration().save_profile({{"id","SHARED"},{"name","Profil partagé"},{"description",""},
+        source.catalog().save_profile({{"id","SHARED"},{"name","Profil partagé"},{"description",""},
             {"mappings",device.at("mappings")}});
         device.erase("mappings"); device["profile"]="SHARED";
         source.zigbee().save_device(device);
-        const auto lora_json=source.configuration().devices().at(0), zigbee_json=source.zigbee().devices().at(0);
+        const auto lora_json=source.lorawan().devices().at(0), zigbee_json=source.zigbee().devices().at(0);
         if (lora_json.at("sensorId")!=lora_id || lora_json.contains("deveui") ||
             zigbee_json.at("sensorId")!=zigbee || zigbee_json.contains("ieee"))
             throw std::runtime_error("Identifiants publics des sondes incorrects.");
@@ -89,7 +90,7 @@ void test_zigbee() {
             throw std::runtime_error("Hiérarchie de sondes incorrecte.");
         auto found=source.zigbee().device_for_topic("salon/sonde");
         if (!found || found->ieee()!=ieee || found->profile()!="SHARED" ||
-            source.configuration().profile_mappings(found->profile()).at(0).at("path")!="/temperature")
+            source.catalog().profile_mappings(found->profile()).at(0).at("path")!="/temperature")
             throw std::runtime_error("Correspondance Zigbee incorrecte.");
         source.zigbee().record(ieee,"2026-01-01T10:01:00.000Z",{{"TMP",22}});
         auto stats=HistoryStatistics(source).collect();
@@ -176,11 +177,11 @@ void test_backups() {
         Store source(source_path), target(target_path);
         source.accounts().bootstrap_admin(hash);
         target.accounts().bootstrap_admin(hash);
-        source.configuration().save_quantity(test_quantity({{"code","XYZ"},{"label","Essai"},{"unit","V"}}),true);
-        source.configuration().save_profile({{"id","CUSTOM"},{"name","Profil"},{"description","Test"},
+        source.catalog().save_quantity(test_quantity({{"code","XYZ"},{"label","Essai"},{"unit","V"}}),true);
+        source.catalog().save_profile({{"id","CUSTOM"},{"name","Profil"},{"description","Test"},
             {"mappings",json::array({{{"path","/value"},{"code","XYZ"}}})}});
-        source.configuration().save_device(test_device({{"deveui",eui},{"name","Sonde"},{"profile","CUSTOM"}}));
-        source.measurements().record_measurements(eui,"2026-01-01T10:00:00.000Z",
+        source.lorawan().save_device(test_device({{"deveui",eui},{"name","Sonde"},{"profile","CUSTOM"}}));
+        source.lorawan_measurements().record_measurements(eui,"2026-01-01T10:00:00.000Z",
             [](const json&){return MeasurementValues{{"XYZ",12.5}};});
         BackupService export_service(source.database(),source.lorawan_database(),source.zigbee_database(),cleanup.path);
         BackupService import_service(target.database(),target.lorawan_database(),target.zigbee_database(),cleanup.path);
@@ -204,11 +205,11 @@ void test_backups() {
         bool rejected=false;
         try { import_service.restore(file->path(),{"lorawan_devices"},"admin"); }
         catch (const std::runtime_error&) { rejected=true; }
-        if (!rejected || !target.configuration().devices().empty())
+        if (!rejected || !target.lorawan().devices().empty())
             throw std::runtime_error("Dépendance de profil non vérifiée.");
         import_service.restore(file->path(),{"lorawan_mqtt","quantities","profiles","lorawan_devices","users","lorawan_history"},"admin");
         import_service.restore(file->path(),{"lorawan_history"},"admin");
-        if (target.measurements().recent().size()!=1 || target.configuration().device_measurement_count(eui)!=1)
+        if (measurement_rows::recent(target.lorawan_database(),measurement_rows::Source::LoraWan,100).size()!=1 || target.lorawan().device_measurement_count(eui)!=1)
             throw std::runtime_error("Restauration de l’historique incorrecte.");
         auto corrupt=import_service.temporary_file();
         std::filesystem::copy_file(file->path(),corrupt->path(),std::filesystem::copy_options::overwrite_existing);
@@ -216,15 +217,15 @@ void test_backups() {
         rejected=false;
         try { import_service.restore(corrupt->path(),{"lorawan_history"},"admin"); }
         catch (const std::invalid_argument&) { rejected=true; }
-        if (!rejected || target.measurements().recent().size()!=1)
+        if (!rejected || measurement_rows::recent(target.lorawan_database(),measurement_rows::Source::LoraWan,100).size()!=1)
             throw std::runtime_error("Sauvegarde corrompue acceptée.");
     }
     Store reopened(target_path);
-    if (reopened.configuration().device_measurement_count(eui)!=1)
+    if (reopened.lorawan().device_measurement_count(eui)!=1)
         throw std::runtime_error("Restauration non persistée.");
 }
 std::string icon_for(Store& store,const std::string& code) {
-    for (const auto& q : store.configuration().quantities()) if (q.at("code")==code) return q.at("icon").get<std::string>();
+    for (const auto& q : store.catalog().quantities()) if (q.at("code")==code) return q.at("icon").get<std::string>();
     throw std::runtime_error("Grandeur absente");
 }
 void test_fixed_schema() {
@@ -239,36 +240,36 @@ void test_fixed_schema() {
     {
         Store db(name);
         bool battery=false;
-        for (const auto& q : db.configuration().quantities()) {
+        for (const auto& q : db.catalog().quantities()) {
             if (q.at("code")=="BAT")
                 battery=q.at("label")=="Tension batterie" && q.at("unit")=="V" && q.at("icon")=="battery";
         }
         if (!battery) throw std::runtime_error("Grandeur batterie par défaut incorrecte");
-        db.configuration().save_device(test_device({{"deveui","a840411e1e5b6cb1"},{"name","Test"},{"profile","LHT52"},{"color","#123abc"}}));
-        db.configuration().save_quantity(test_quantity({{"code","TMP"},{"label","Température"},{"unit","°C"},{"icon","other"},
+        db.lorawan().save_device(test_device({{"deveui","a840411e1e5b6cb1"},{"name","Test"},{"profile","LHT52"},{"color","#123abc"}}));
+        db.catalog().save_quantity(test_quantity({{"code","TMP"},{"label","Température"},{"unit","°C"},{"icon","other"},
                           {"display_min",-10.0},{"display_max",40.0}}));
         bool rejected=false;
-        try { db.configuration().save_quantity(test_quantity({{"code","TMP"},{"label","Température"},{"unit","°C"},{"display_min",50.0},{"display_max",40.0}})); }
+        try { db.catalog().save_quantity(test_quantity({{"code","TMP"},{"label","Température"},{"unit","°C"},{"display_min",50.0},{"display_max",40.0}})); }
         catch (const std::invalid_argument&) { rejected=true; }
         if (!rejected) throw std::runtime_error("Bornes incohérentes acceptées");
         rejected=false;
-        try { db.configuration().save_quantity(test_quantity({{"code","TMP"},{"label","Température"},{"unit","°C"},{"icon","inconnue"}})); }
+        try { db.catalog().save_quantity(test_quantity({{"code","TMP"},{"label","Température"},{"unit","°C"},{"icon","inconnue"}})); }
         catch (const std::invalid_argument&) { rejected=true; }
         if (!rejected) throw std::runtime_error("Icône inconnue acceptée");
     }
     {
         Store db(name);
-        if (db.configuration().devices().at(0).at("color")!="#123abc" || icon_for(db,"TMP")!="other")
+        if (db.lorawan().devices().at(0).at("color")!="#123abc" || icon_for(db,"TMP")!="other")
             throw std::runtime_error("Paramètres personnalisés perdus");
         bool bounds=false;
-        for (const auto& q : db.configuration().quantities()) if (q.at("code")=="TMP")
+        for (const auto& q : db.catalog().quantities()) if (q.at("code")=="TMP")
             bounds=q.at("display_min")==-10.0 && q.at("display_max")==40.0;
         if (!bounds) throw std::runtime_error("Bornes d’affichage perdues");
-        db.configuration().delete_device("a840411e1e5b6cb1",false);
+        db.lorawan().delete_device("a840411e1e5b6cb1",false);
     }
     {
         Store db(name);
-        if (!db.configuration().devices().empty()) throw std::runtime_error("Suppression perdue au redémarrage");
+        if (!db.lorawan().devices().empty()) throw std::runtime_error("Suppression perdue au redémarrage");
     }
     // An incompatible database must be rejected without altering its contents.
     char old_name[]="/tmp/heat-control-old-schema-test-XXXXXX";
@@ -311,10 +312,10 @@ void test_csv_export() {
         ~Cleanup() { remove_test_databases(path); }
     } cleanup{name};
     Store db(name);
-    db.configuration().save_device(test_device({{"deveui","a840411e1e5b6cb1"},{"name","=Sonde \"A\""},{"profile","LHT52"}}));
+    db.lorawan().save_device(test_device({{"deveui","a840411e1e5b6cb1"},{"name","=Sonde \"A\""},{"profile","LHT52"}}));
     ingest_frame(db,json::parse(R"({"deviceInfo":{"devEui":"a840411e1e5b6cb1"},"object":{"TempC_SHT":21.4,"Hum_SHT":43.7}})"));
     std::string csv;
-    db.measurements().export_csv({"TMP"},{"a840411e1e5b6cb1"},[&](const std::string& part){csv+=part;});
+    measurement_rows::export_csv(db.lorawan_database().path(),measurement_rows::Source::LoraWan,{"TMP"},{"a840411e1e5b6cb1"},[&](const std::string& part){csv+=part;});
     if (csv.rfind("\xEF\xBB\xBF" "timestamp_utc;sensorId;sonde;code;valeur\r\n",0)!=0 ||
         csv.find("\"l:a840411e1e5b6cb1\"")==std::string::npos ||
         csv.find("\"'=Sonde \"\"A\"\"\"")==std::string::npos ||
@@ -322,7 +323,7 @@ void test_csv_export() {
         csv.find("21,4\r\n")==std::string::npos)
         throw std::runtime_error("Sélection ou échappement CSV incorrect");
     bool rejected=false;
-    try { db.measurements().export_csv({},{"a840411e1e5b6cb1"},[](const std::string&){}); }
+    try { measurement_rows::export_csv(db.lorawan_database().path(),measurement_rows::Source::LoraWan,{},{"a840411e1e5b6cb1"},[](const std::string&){}); }
     catch (const std::invalid_argument&) { rejected=true; }
     if (!rejected) throw std::runtime_error("Export vide accepté");
 }
@@ -336,10 +337,10 @@ void test_measurement_queries() {
         ~Cleanup() { remove_test_databases(path); }
     } cleanup{name};
     Store db(name);
-    db.configuration().save_device(test_device({{"deveui","a840411e1e5b6cb1"},{"name","Salon"},{"profile","LHT52"}}));
-    db.configuration().save_device(test_device({{"deveui","a840411e1e5b6cb2"},{"name","Bureau"},{"profile","LHT52"}}));
+    db.lorawan().save_device(test_device({{"deveui","a840411e1e5b6cb1"},{"name","Salon"},{"profile","LHT52"}}));
+    db.lorawan().save_device(test_device({{"deveui","a840411e1e5b6cb2"},{"name","Bureau"},{"profile","LHT52"}}));
     auto add=[&](const std::string& device,const std::string& time,double value) {
-        db.measurements().record_measurements(device,time,[&](const json&){return MeasurementValues{{"TMP",value}};});
+        db.lorawan_measurements().record_measurements(device,time,[&](const json&){return MeasurementValues{{"TMP",value}};});
     };
     add("a840411e1e5b6cb1","2026-01-01T10:00:00.249Z",100);
     add("a840411e1e5b6cb1","2026-01-01T10:00:00.250Z",20);
@@ -424,64 +425,64 @@ int run_self_test() {
     {
         Store devices(":memory:");
         const std::string first="a840411e1e5b6cb1", second="a840411e1e5b6cb2";
-        devices.configuration().save_device(test_device({{"deveui",first},{"name","Salon"},{"profile","LHT52"}}));
-        devices.configuration().save_device(test_device({{"deveui",second},{"name","Bureau"},{"profile","LHT52"}}));
+        devices.lorawan().save_device(test_device({{"deveui",first},{"name","Salon"},{"profile","LHT52"}}));
+        devices.lorawan().save_device(test_device({{"deveui",second},{"name","Bureau"},{"profile","LHT52"}}));
         for (const auto& eui : {first,second})
-            devices.measurements().record_measurements(eui,"2026-01-01T10:00:00.000Z",
+            devices.lorawan_measurements().record_measurements(eui,"2026-01-01T10:00:00.000Z",
                 [](const json&){return MeasurementValues{{"TMP",20}};});
-        if (devices.configuration().device_measurement_count(first)!=1)
+        if (devices.lorawan().device_measurement_count(first)!=1)
             throw std::runtime_error("Nombre de mesures incorrect");
         bool rejected=false;
-        try { devices.configuration().delete_device(first,false); }
+        try { devices.lorawan().delete_device(first,false); }
         catch (const std::invalid_argument&) { rejected=true; }
-        if (!rejected || devices.configuration().device_measurement_count(first)!=1)
+        if (!rejected || devices.lorawan().device_measurement_count(first)!=1)
             throw std::runtime_error("Suppression sans confirmation de l’historique");
-        if (devices.configuration().delete_device(first,true)!=1 || devices.configuration().devices().size()!=1 ||
-            devices.measurements().recent().size()!=1 || devices.configuration().device_measurement_count(second)!=1)
+        if (devices.lorawan().delete_device(first,true)!=1 || devices.lorawan().devices().size()!=1 ||
+            measurement_rows::recent(devices.lorawan_database(),measurement_rows::Source::LoraWan,100).size()!=1 || devices.lorawan().device_measurement_count(second)!=1)
             throw std::runtime_error("Suppression de sonde incorrecte");
-        devices.configuration().save_device(test_device({{"deveui",first},{"name","Vide"},{"profile","LHT52"}}));
-        if (devices.configuration().delete_device(first,false)!=0)
+        devices.lorawan().save_device(test_device({{"deveui",first},{"name","Vide"},{"profile","LHT52"}}));
+        if (devices.lorawan().delete_device(first,false)!=0)
             throw std::runtime_error("Suppression de sonde vide incorrecte");
         rejected=false;
-        try { devices.configuration().delete_device(first,true); }
+        try { devices.lorawan().delete_device(first,true); }
         catch (const std::invalid_argument&) { rejected=true; }
         if (!rejected) throw std::runtime_error("Suppression de sonde inconnue acceptée");
     }
     Store db(":memory:");
     auto profile=json::parse(R"({"id":"TEST","name":"Profil de test","description":"Sonde du salon","mappings":[]})");
-    db.configuration().save_profile(profile);
+    db.catalog().save_profile(profile);
     profile.erase("description");
     bool missing_description_rejected=false;
-    try { db.configuration().save_profile(profile); }
+    try { db.catalog().save_profile(profile); }
     catch (const json::exception&) { missing_description_rejected=true; }
     if (!missing_description_rejected) throw std::runtime_error("Profil incomplet accepté.");
     bool description_ok=false;
-    for (const auto& p : db.configuration().profiles()) if (p.at("id")=="TEST") description_ok=p.at("description")=="Sonde du salon";
+    for (const auto& p : db.catalog().profiles()) if (p.at("id")=="TEST") description_ok=p.at("description")=="Sonde du salon";
     if (!description_ok) throw std::runtime_error("Description de profil perdue");
-    db.configuration().save_device(test_device({{"deveui","A840411E1E5B6CB1"},{"name","Test"},{"profile","LHT52"}}));
+    db.lorawan().save_device(test_device({{"deveui","A840411E1E5B6CB1"},{"name","Test"},{"profile","LHT52"}}));
     auto n=ingest_frame(db,json::parse(R"({"deviceInfo":{"devEui":"a840411e1e5b6cb1"},"object":{"TempC_SHT":21.4,"Hum_SHT":43.7,"PRS":1013,"XYZ":7}})"));
-    if (n!=3 || db.measurements().recent().size()!=3) throw std::runtime_error("Échec du test d’historisation");
-    if (db.measurements().recent(2).size()!=2 || db.measurements().recent(1).at(0).at("device_name")!="Test")
+    if (n!=3 || measurement_rows::recent(db.lorawan_database(),measurement_rows::Source::LoraWan,100).size()!=3) throw std::runtime_error("Échec du test d’historisation");
+    if (measurement_rows::recent(db.lorawan_database(),measurement_rows::Source::LoraWan,2).size()!=2 || measurement_rows::recent(db.lorawan_database(),measurement_rows::Source::LoraWan,1).at(0).at("device_name")!="Test")
         throw std::runtime_error("Noms ou limite des mesures incorrects");
-    auto filtered=db.measurements().recent(1,{"TMP"},{"a840411e1e5b6cb1"});
+    auto filtered=measurement_rows::recent(db.lorawan_database(),measurement_rows::Source::LoraWan,1,{"TMP"},{"a840411e1e5b6cb1"});
     if (filtered.size()!=1 || filtered.at(0).at("type")!="TMP" || filtered.at(0).at("value")!=21.4 ||
-        !db.measurements().recent(10,{"TMP"},{"0000000000000000"}).empty())
+        !measurement_rows::recent(db.lorawan_database(),measurement_rows::Source::LoraWan,10,{"TMP"},{"0000000000000000"}).empty())
         throw std::runtime_error("Filtrage des mesures récentes incorrect");
-    for (auto& q : db.configuration().quantities()) if (q.at("code")=="XYZ")
+    for (auto& q : db.catalog().quantities()) if (q.at("code")=="XYZ")
         throw std::runtime_error("Grandeur inconnue créée automatiquement");
-    db.configuration().save_quantity(test_quantity({{"code","XYZ"},{"label","Essai"},{"unit",""}}),true);
+    db.catalog().save_quantity(test_quantity({{"code","XYZ"},{"label","Essai"},{"unit",""}}),true);
     if (ingest_frame(db,json::parse(R"({"deviceInfo":{"devEui":"a840411e1e5b6cb1"},"object":{"XYZ":7}})"))!=1)
         throw std::runtime_error("Grandeur créée manuellement non historisée");
     bool duplicate=false;
-    try { db.configuration().save_quantity(test_quantity({{"code","XYZ"},{"label","Essai"},{"unit",""}}),true); }
+    try { db.catalog().save_quantity(test_quantity({{"code","XYZ"},{"label","Essai"},{"unit",""}}),true); }
     catch (const std::invalid_argument&) { duplicate=true; }
     if (!duplicate) throw std::runtime_error("Grandeur dupliquée acceptée");
     bool rejected=false;
-    try { db.configuration().save_quantity(test_quantity({{"code","ZZZ"},{"label","Inconnue"},{"unit",""}})); }
+    try { db.catalog().save_quantity(test_quantity({{"code","ZZZ"},{"label","Inconnue"},{"unit",""}})); }
     catch (const std::invalid_argument&) { rejected=true; }
     if (!rejected) throw std::runtime_error("Modification d’une grandeur inconnue acceptée");
     rejected=false;
-    try { db.configuration().save_profile(json::parse(R"({"id":"TEST","name":"Test","description":"","mappings":[{"path":"/value","code":"ZZZ"}]})")); }
+    try { db.catalog().save_profile(json::parse(R"({"id":"TEST","name":"Test","description":"","mappings":[{"path":"/value","code":"ZZZ"}]})")); }
     catch (const std::invalid_argument&) { rejected=true; }
     if (!rejected) throw std::runtime_error("Profil avec une grandeur inconnue accepté");
     if (ingest_frame(db,json::parse(R"({"deviceInfo":{"devEui":"0000000000000000"},"object":{"TMP":1}})"))!=0)
