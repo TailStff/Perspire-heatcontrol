@@ -778,77 +778,16 @@ nav {
   flex: 0 0 auto;
 }
 
-.icon-picker {
-  position: relative;
+.quantity-icon-picker {
   display: grid;
   gap: .2rem;
   font-weight: 600;
 }
 
-#icon-select {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 44px;
-  text-align: left;
-  border-color: #aebdca;
-  font-weight: 400;
-}
-
-#icon-selected,#icon-options [role=option] {
-  display: flex;
-  align-items: center;
-  gap: .55rem;
-}
-
-#icon-selected img,#icon-options img {
+.quantity-icon-picker .pretty-selectbox-content img,
+.quantity-icon-picker .pretty-selectbox-option img {
   width: 26px;
   height: 26px;
-  flex: none;
-}
-
-.picker-arrow {
-  color: #526b7e;
-}
-
-#icon-options {
-  position: absolute;
-  top: calc(100% + .2rem);
-  left: 0;
-  right: 0;
-  z-index: 2;
-  overflow: auto;
-  padding: .25rem;
-  background: #fff;
-  border: 1px solid #aebdca;
-  border-radius: 5px;
-  box-shadow: 0 4px 12px #17334b26;
-  font-weight: 400;
-}
-
-.icon-picker.opens-up #icon-options {
-  top: auto;
-  bottom: calc(100% + .2rem);
-}
-
-#icon-options [role=option] {
-  padding: .3rem .5rem;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-#icon-options [aria-selected=true] {
-  font-weight: 600;
-}
-
-#icon-options [role=option]:hover,#icon-options .is-active {
-  background: #e4f3f8;
-}
-
-#icon-select:focus-visible {
-  outline: 2px solid #176b87;
-  outline-offset: 2px;
 }
 
 .quantity-identity {
@@ -939,76 +878,13 @@ nav {
 }
 
 .mapping-quantity-picker {
-  position: relative;
   min-width: 0;
 }
 
-.mapping-quantity-select {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .3rem;
-  width: 100%;
-  min-height: 40px;
-  padding: .3rem .45rem;
-  text-align: left;
-  border-color: #aebdca;
-  font-weight: 400;
-}
-
-.mapping-quantity-display {
-  display: flex;
-  align-items: center;
-  gap: .4rem;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.mapping-quantity-display img,.mapping-quantity-options img {
+.mapping-quantity-picker .pretty-selectbox-content img,
+.mapping-quantity-picker .pretty-selectbox-option img {
   width: 24px;
   height: 24px;
-  flex: none;
-}
-
-.mapping-quantity-options {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + 3px);
-  left: 0;
-  right: 0;
-  max-height: 180px;
-  overflow: auto;
-  list-style: none;
-  margin: 0;
-  padding: .25rem;
-  background: white;
-  border: 1px solid #aebdca;
-  border-radius: 4px;
-  box-shadow: 0 4px 12px #17334b26;
-}
-
-.mapping-quantity-picker.opens-up .mapping-quantity-options {
-  top: auto;
-  bottom: calc(100% + 3px);
-}
-
-.mapping-quantity-options li {
-  display: flex;
-  align-items: center;
-  gap: .4rem;
-  padding: .3rem;
-  border-radius: 4px;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-  font-size: .85rem;
-}
-
-.mapping-quantity-options li:hover,.mapping-quantity-options li.is-active {
-  background: #e4f3f8;
-}
-
-.mapping-quantity-options li[aria-selected=true] {
-  font-weight: 600;
 }
 
 .profile-description {

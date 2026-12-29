@@ -12,110 +12,28 @@ function editQuantity(q, creating = false) {
   f.display_min.value = q?.display_min ?? ''; f.display_max.value = q?.display_max ?? '';
   f.display_max.setCustomValidity('');
   setQuantityIcon(q?.icon || 'other');
-  closeIconPicker(); notice(''); renderQuantities();
+  quantityIconSelect.close(); notice(''); renderQuantities();
   $('#quantity-dialog').showModal();
   (creating ? f.code : f.label).focus({ preventScroll: true });
 }
-let activeIcon = -1;
+const quantityIconSelect = new PrettySelectbox($('#quantity-icon'), {
+  placement: 'auto', labelledBy: 'icon-label',
+  renderOption: option => {
+    const content = document.createDocumentFragment();
+    content.append(iconImage(option.value), document.createTextNode(option.label));
+    return content;
+  }
+});
 
 function setQuantityIcon(id) {
   const icon = state.icons.find(i => i.id === id) || state.icons.find(i => i.id === 'other');
-  if (!icon) return;
-  fields($('#quantity-form')).icon.value = icon.id;
-  $('#icon-selected').replaceChildren(iconImage(icon.id), document.createTextNode(icon.label));
-  for (const option of $('#icon-options').children)
-    option.setAttribute('aria-selected', String(option.dataset.icon === icon.id));
+  if (icon) quantityIconSelect.setValue(icon.id);
 }
-
-function closeIconPicker() {
-  $('#icon-options').hidden = true;
-  $('#icon-select').setAttribute('aria-expanded', 'false');
-  $('#icon-select').removeAttribute('aria-activedescendant');
-  activeIcon = -1;
-}
-
-function activateIcon(index) {
-  const options = [...$('#icon-options').children];
-  if (!options.length) return;
-  activeIcon = Math.max(0, Math.min(index, options.length - 1));
-  options.forEach((option, i) => option.classList.toggle('is-active', i === activeIcon));
-  $('#icon-select').setAttribute('aria-activedescendant', options[activeIcon].id);
-  options[activeIcon].scrollIntoView({block: 'nearest'});
-}
-
-function openIconPicker() {
-  if (!state.icons.length) return;
-  const picker = $('#icon-picker'), button = $('#icon-select'), options = $('#icon-options');
-  const bounds = $('#quantity-dialog').getBoundingClientRect();
-  const anchor = picker.getBoundingClientRect();
-  const below = bounds.bottom - anchor.bottom - 8, above = anchor.top - bounds.top - 8;
-  const opensUp = below < 230 && above > below;
-  picker.classList.toggle('opens-up', opensUp);
-  options.style.maxHeight = Math.max(40, Math.min(230, opensUp ? above : below)) + 'px';
-  options.hidden = false;
-  button.setAttribute('aria-expanded', 'true');
-  const index = state.icons.findIndex(i => i.id === fields($('#quantity-form')).icon.value);
-  activateIcon(Math.max(0, index));
-}
-
-function chooseIcon(index) {
-  if (state.icons[index]) setQuantityIcon(state.icons[index].id);
-  closeIconPicker();
-  $('#icon-select').focus({preventScroll: true});
-}
-
-$('#icon-select').onclick = () => {
-  if ($('#icon-options').hidden) openIconPicker(); else closeIconPicker();
-};
-$('#icon-select').addEventListener('keydown', event => {
-  const open = !$('#icon-options').hidden;
-  if (event.key === 'Tab') { closeIconPicker(); return; }
-  if (event.key === 'Escape' && open) {
-    event.preventDefault(); closeIconPicker(); return;
-  }
-  if (['Enter', ' '].includes(event.key)) {
-    event.preventDefault();
-    if (open) chooseIcon(activeIcon); else openIconPicker();
-    return;
-  }
-  if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-    event.preventDefault();
-    if (!open) openIconPicker();
-    else if (event.key === 'Home') activateIcon(0);
-    else if (event.key === 'End') activateIcon(state.icons.length - 1);
-    else activateIcon(activeIcon + (event.key === 'ArrowDown' ? 1 : -1));
-    return;
-  }
-  if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-    const normalize = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const index = state.icons.findIndex(i => normalize(i.label).startsWith(normalize(event.key)));
-    if (index >= 0) {
-      event.preventDefault();
-      if (!open) openIconPicker();
-      activateIcon(index);
-    }
-  }
-});
-$('#icon-select').addEventListener('blur', closeIconPicker);
-document.addEventListener('pointerdown', event => {
-  if (!$('#icon-picker').contains(event.target)) closeIconPicker();
-});
 
 async function reloadIcons() {
   state.icons = await api('icons');
-  const options = $('#icon-options');
-  options.replaceChildren();
-  state.icons.forEach((icon, index) => {
-    const option = document.createElement('div');
-    option.id = 'icon-option-' + index;
-    option.dataset.icon = icon.id;
-    option.setAttribute('role', 'option');
-    option.setAttribute('aria-selected', 'false');
-    option.append(iconImage(icon.id), document.createTextNode(icon.label));
-    option.onpointerdown = event => event.preventDefault();
-    option.onclick = () => chooseIcon(index);
-    options.append(option);
-  });
+  $('#quantity-icon').replaceChildren(...state.icons.map(icon => new Option(icon.label, icon.id)));
+  quantityIconSelect.refresh();
   setQuantityIcon('other');
 }
 function renderQuantities() {
@@ -148,7 +66,7 @@ $('#new-quantity').onclick = () => editQuantity(null, true);
 $('#cancel-quantity').onclick = () => $('#quantity-dialog').close();
 $('#quantity-dialog').addEventListener('close', () => {
   const previous = editingQuantityCode; editingQuantityCode = ''; creatingQuantity = false;
-  closeIconPicker(); renderQuantities();
+  quantityIconSelect.close(); renderQuantities();
   $('#quantity-dialog .dialog-notice').hidden = true;
   const button = [...$('#quantity-rows').querySelectorAll('button')].find(b => b.dataset.quantityCode === previous);
   (button || $('#new-quantity')).focus();

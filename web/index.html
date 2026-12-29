@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Heat Control</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/pretty-selectbox.css">
   <script src="/locale.js" defer></script>
   <script src="/charts.js" defer></script>
   <script src="/chart-adapter.js" defer></script>
@@ -13,6 +14,7 @@
   <script src="/chart-controller.js" defer></script>
   <script src="/chart-view.js" defer></script>
   <script src="/ui-components.js" defer></script>
+  <script src="/pretty-selectbox.js" defer></script>
   <script src="/devices-common.js" defer></script>
   <script src="/profiles.js" defer></script>
   <script src="/quantities.js" defer></script>
@@ -339,14 +341,9 @@
           <label>Maximum affiché <input name="display_max" type="number" step="any" placeholder="Automatique"></label>
         </div>
         <p class="chart-note">Ces bornes règlent l’échelle des courbes. Laissez un champ vide pour une borne automatique.</p>
-        <div class="icon-picker" id="icon-picker">
+        <div class="quantity-icon-picker">
           <span id="icon-label">Icône par défaut</span>
-          <input type="hidden" name="icon" value="other">
-          <button type="button" id="icon-select" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="icon-options"
-            aria-labelledby="icon-label icon-selected">
-            <span id="icon-selected">Divers</span><span class="picker-arrow" aria-hidden="true">▾</span>
-          </button>
-          <div id="icon-options" role="listbox" aria-labelledby="icon-label" hidden></div>
+          <select id="quantity-icon" name="icon"><option value="other">Divers</option></select>
         </div>
         <div class="form-actions"><button class="btn" type="button" id="cancel-quantity">Annuler</button>
           <button class="btn btn-primary" id="save-quantity">Sauvegarder</button></div>

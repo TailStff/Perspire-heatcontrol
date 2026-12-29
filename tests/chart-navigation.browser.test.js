@@ -11,7 +11,7 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 test('drag handles and restore dashboard charts after tab changes in Chromium', {skip: !process.env.CHROME_BIN}, async () => {
   const files = Object.fromEntries(await Promise.all(['chart-navigation.js', 'chart-controller.js', 'chart-view.js', 'style.css', 'index.html',
-    'locale.js', 'charts.js', 'chart-adapter.js', 'core.js', 'ui-components.js', 'devices-common.js',
+    'locale.js', 'charts.js', 'chart-adapter.js', 'core.js', 'ui-components.js', 'pretty-selectbox.js', 'pretty-selectbox.css', 'devices-common.js',
     'profiles.js', 'quantities.js', 'lorawan-devices.js', 'zigbee-devices.js', 'lorawan-mqtt.js',
     'zigbee-mqtt.js', 'users.js', 'usb-export.js', 'backups.js', 'app.js'].map(async name =>
     [name, await readFile(path.join(__dirname, '../web', name))])));
@@ -206,14 +206,28 @@ test('drag handles and restore dashboard charts after tab changes in Chromium', 
     await evaluate("document.querySelector('#new-quantity').click()");
     await waitFor("document.querySelector('#quantity-dialog').open");
     const quantityHeight = await evaluate("document.querySelector('#quantity-dialog').getBoundingClientRect().height");
-    await evaluate("document.querySelector('#icon-select').click()");
-    await waitFor("!document.querySelector('#icon-options').hidden");
+    await evaluate("document.querySelector('.quantity-icon-picker .pretty-selectbox-trigger').click()");
+    await waitFor("!document.querySelector('.quantity-icon-picker .pretty-selectbox-list').hidden");
     assert.equal(await evaluate("document.querySelector('#quantity-dialog').getBoundingClientRect().height"), quantityHeight);
-    assert.equal(await evaluate("getComputedStyle(document.querySelector('#icon-options')).position"), 'absolute');
-    await evaluate("document.querySelector('#icon-options [data-icon=humidity]').click()");
-    await waitFor("document.querySelector('#icon-options').hidden");
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.quantity-icon-picker .pretty-selectbox-list')).position"), 'absolute');
+    await evaluate("document.querySelector('.quantity-icon-picker .pretty-selectbox-option:nth-child(2)').click()");
+    await waitFor("document.querySelector('.quantity-icon-picker .pretty-selectbox-list').hidden");
     assert.equal(await evaluate("document.querySelector('#quantity-form [name=icon]').value"), 'humidity');
     assert.equal(await evaluate("document.querySelector('#quantity-dialog').open"), true);
+    assert.deepEqual(await evaluate(`(() => {
+      const select = document.createElement('select');
+      select.add(new Option('A', 'a')); select.add(new Option('B', 'b'));
+      document.querySelector('#quantity-form').append(select);
+      const picker = new PrettySelectbox(select, {placement: 'top'});
+      let changes = 0; select.addEventListener('change', () => changes++);
+      picker.open(); const top = picker.element.classList.contains('opens-up');
+      picker.button.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown'}));
+      picker.button.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'}));
+      picker.placement = 'bottom'; picker.open();
+      const bottom = !picker.element.classList.contains('opens-up');
+      const value = select.value; picker.destroy(); select.remove();
+      return [top, bottom, value, changes];
+    })()`), [true, true, 'b', 1]);
     await evaluate("document.querySelector('#cancel-quantity').click()");
     await evaluate("document.querySelector('[data-admin-tab=profiles]').click()");
     await waitFor("!document.querySelector('#profiles').hidden");
@@ -221,7 +235,8 @@ test('drag handles and restore dashboard charts after tab changes in Chromium', 
     await waitFor("document.querySelector('#profile-dialog').open");
     assert.equal(await evaluate("(() => { try { profileMappings.read(); return false; } catch { return true; } })()"), true);
     await evaluate("document.querySelector('#mapping-rows .mapping-path').value = '/temperature'; " +
-      "document.querySelector('#mapping-rows .mapping-quantity-options li').click()");
+      "document.querySelector('#mapping-rows .pretty-selectbox-trigger').click(); " +
+      "document.querySelector('#mapping-rows .pretty-selectbox-option:nth-child(2)').click()");
     assert.equal(await evaluate("JSON.stringify(profileMappings.read())"), '[{"path":"/temperature","code":"TMP"}]');
     await evaluate("document.querySelector('#add-mapping').click(); document.querySelectorAll('#mapping-rows .mapping-remove')[1].click()");
     assert.equal(await evaluate("document.querySelectorAll('#mapping-rows .mapping').length"), 1);

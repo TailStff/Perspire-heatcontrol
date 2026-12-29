@@ -51,6 +51,7 @@ struct HttpServer::Impl {
         for (const auto& item : std::vector<std::pair<std::string,std::string>>{
                  {"/","index.html"},{"/app[.]js","app.js"},{"/core[.]js","core.js"},
                  {"/ui-components[.]js","ui-components.js"},{"/devices-common[.]js","devices-common.js"},
+                 {"/pretty-selectbox[.]js","pretty-selectbox.js"},{"/pretty-selectbox[.]css","pretty-selectbox.css"},
                  {"/profiles[.]js","profiles.js"},{"/quantities[.]js","quantities.js"},
                  {"/lorawan-devices[.]js","lorawan-devices.js"},{"/zigbee-devices[.]js","zigbee-devices.js"},
                  {"/lorawan-mqtt[.]js","lorawan-mqtt.js"},{"/zigbee-mqtt[.]js","zigbee-mqtt.js"},

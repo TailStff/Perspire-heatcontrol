@@ -1,0 +1,91 @@
+/* Standalone defaults. Override the custom properties on .pretty-selectbox. */
+.pretty-selectbox {
+  position: relative;
+  min-width: 0;
+  color: var(--pretty-select-color, #17334b);
+}
+
+.pretty-selectbox .pretty-selectbox-native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.pretty-selectbox .pretty-selectbox-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: .35rem .55rem;
+  border: 1px solid var(--pretty-select-border, #aebdca);
+  border-radius: var(--pretty-select-radius, 5px);
+  background: var(--pretty-select-background, #fff);
+  color: inherit;
+  font: inherit;
+  font-weight: normal;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pretty-selectbox .pretty-selectbox-trigger:focus-visible {
+  outline: 2px solid var(--pretty-select-accent, #176b87);
+  outline-offset: 2px;
+}
+
+.pretty-selectbox .pretty-selectbox-trigger:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.pretty-selectbox-content,.pretty-selectbox-option {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+}
+
+.pretty-selectbox-arrow { opacity: .75; }
+
+.pretty-selectbox-list {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 3px);
+  left: 0;
+  right: 0;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: .25rem;
+  background: var(--pretty-select-background, #fff);
+  border: 1px solid var(--pretty-select-border, #aebdca);
+  border-radius: var(--pretty-select-radius, 5px);
+  box-shadow: 0 4px 12px #17334b26;
+}
+
+.pretty-selectbox-list[hidden] { display: none; }
+.pretty-selectbox.opens-up .pretty-selectbox-list { top: auto; bottom: calc(100% + 3px); }
+
+.pretty-selectbox-option {
+  padding: .3rem .5rem;
+  border-radius: 4px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.pretty-selectbox-option:hover,.pretty-selectbox-option.is-active {
+  background: var(--pretty-select-highlight, #e4f3f8);
+}
+
+.pretty-selectbox-option[aria-selected=true] { font-weight: 600; }
+.pretty-selectbox-option[aria-disabled=true] { opacity: .5; cursor: not-allowed; }
+.pretty-selectbox-error { display: block; color: #a32119; font-size: .85rem; }
+.pretty-selectbox-error[hidden] { display: none; }

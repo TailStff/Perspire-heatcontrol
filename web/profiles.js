@@ -1,82 +1,31 @@
 'use strict';
 
-let mappingPickerSequence = 0, activeMappingPicker = null;
-document.addEventListener('pointerdown', event => {
-  if (activeMappingPicker && !activeMappingPicker.element.contains(event.target)) activeMappingPicker.close();
-});
 function quantityPicker(initialCode = '') {
   const element = document.createElement('div'); element.className = 'mapping-quantity-picker';
-  const code = document.createElement('input'); code.type = 'hidden'; code.className = 'mapping-code';
-  const button = actionButton(); button.classList.add('mapping-quantity-select');
-  button.setAttribute('role', 'combobox'); button.setAttribute('aria-haspopup', 'listbox');
-  button.setAttribute('aria-expanded', 'false'); button.setAttribute('aria-label', 'Grandeur de la correspondance');
-  const list = document.createElement('ul');
-  list.id = 'mapping-quantity-options-' + (++mappingPickerSequence);
-  list.className = 'mapping-quantity-options'; list.setAttribute('role', 'listbox'); list.hidden = true;
-  button.setAttribute('aria-controls', list.id);
+  const select = document.createElement('select'); select.className = 'mapping-code';
+  select.setAttribute('aria-label', 'Grandeur de la correspondance');
+  const placeholder = new Option('Choisir une grandeur', ''); placeholder.disabled = true;
+  select.add(placeholder);
   const quantities = [...state.quantities];
   if (initialCode && !quantities.some(q => q.code === initialCode))
     quantities.push({code: initialCode, label: initialCode, icon: 'other'});
-  const display = document.createElement('span'); display.className = 'mapping-quantity-display';
-  const arrow = document.createElement('span'); arrow.className = 'picker-arrow'; arrow.textContent = '▾';
-  arrow.setAttribute('aria-hidden', 'true'); button.append(display, arrow);
-  let current = -1;
-  const close = () => {
-    list.hidden = true; button.setAttribute('aria-expanded', 'false');
-    button.removeAttribute('aria-activedescendant'); current = -1;
-    if (activeMappingPicker?.element === element) activeMappingPicker = null;
-  };
-  const activate = index => {
-    if (!quantities.length) return;
-    current = Math.max(0, Math.min(index, quantities.length - 1));
-    [...list.children].forEach((option, i) => option.classList.toggle('is-active', i === current));
-    button.setAttribute('aria-activedescendant', list.children[current].id);
-    list.children[current].scrollIntoView({block: 'nearest'});
-  };
-  const choose = index => {
-    const q = quantities[index];
-    if (!q) return;
-    code.value = q.code;
-    const label = (q.label || q.code) + ' (' + q.code + ')';
-    display.replaceChildren(iconImage(q.icon || 'other'), document.createTextNode(label));
-    button.setAttribute('aria-label', 'Grandeur de la correspondance : ' + label);
-    [...list.children].forEach((option, i) => option.setAttribute('aria-selected', String(i === index)));
-    close();
-  };
-  const open = () => {
-    if (activeMappingPicker && activeMappingPicker.element !== element) activeMappingPicker.close();
-    activeMappingPicker = {element, close};
-    list.hidden = false; button.setAttribute('aria-expanded', 'true');
-    const bounds = button.getBoundingClientRect(), dialog = button.closest('dialog').getBoundingClientRect();
-    element.classList.toggle('opens-up', dialog.bottom - bounds.bottom < 190 && bounds.top - dialog.top > 190);
-    activate(Math.max(0, quantities.findIndex(q => q.code === code.value)));
-  };
-  quantities.forEach((q, index) => {
-    const option = document.createElement('li'); option.id = list.id + '-' + index;
-    option.setAttribute('role', 'option'); option.setAttribute('aria-selected', 'false');
-    option.append(iconImage(q.icon || 'other'), document.createTextNode((q.label || q.code) + ' (' + q.code + ')'));
-    option.onpointerdown = event => event.preventDefault();
-    option.onclick = () => { choose(index); button.focus(); };
-    list.append(option);
+  for (const quantity of quantities) {
+    const option = new Option((quantity.label || quantity.code) + ' (' + quantity.code + ')', quantity.code);
+    option.dataset.icon = quantity.icon || 'other'; select.add(option);
+  }
+  select.value = initialCode || ''; element.append(select);
+  element.selectbox = new PrettySelectbox(select, {
+    placement: 'auto',
+    renderOption: option => {
+      if (!option.value) return option.label;
+      const content = document.createDocumentFragment();
+      content.append(iconImage(option.dataset.icon || 'other'), document.createTextNode(option.label));
+      return content;
+    }
   });
-  button.onclick = () => { if (list.hidden) open(); else close(); };
-  button.onkeydown = event => {
-    if (event.key === 'Escape' && !list.hidden) { event.preventDefault(); event.stopPropagation(); close(); return; }
-    if (event.key === 'Tab') { close(); return; }
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' '].includes(event.key)) return;
-    event.preventDefault();
-    if (list.hidden) { open(); return; }
-    if (event.key === 'Enter' || event.key === ' ') choose(current);
-    else if (event.key === 'Home') activate(0);
-    else if (event.key === 'End') activate(quantities.length - 1);
-    else activate(current + (event.key === 'ArrowDown' ? 1 : -1));
-  };
-  const initial = quantities.findIndex(q => q.code === initialCode);
-  if (initial >= 0) choose(initial);
-  else display.textContent = 'Choisir une grandeur';
-  element.append(code, button, list);
   return element;
 }
+
 // Edit and validate the JSON mappings belonging to a shared profile.
 function createMappingEditor(rows, addButton, empty, placeholder) {
   const updateEmpty = () => { if (empty) empty.hidden = !!rows.children.length; };
@@ -88,7 +37,7 @@ function createMappingEditor(rows, addButton, empty, placeholder) {
     const picker = quantityPicker(code), remove = actionButton('danger');
     remove.classList.add('mapping-remove'); remove.textContent = 'Retirer';
     remove.onclick = () => {
-      if (activeMappingPicker && row.contains(activeMappingPicker.element)) activeMappingPicker.close();
+      picker.selectbox.destroy();
       const next = row.nextElementSibling || row.previousElementSibling;
       row.remove(); updateEmpty();
       (next?.querySelector('.mapping-path') || addButton).focus();
@@ -100,7 +49,7 @@ function createMappingEditor(rows, addButton, empty, placeholder) {
     return row;
   }
   function set(values) {
-    if (activeMappingPicker && rows.contains(activeMappingPicker.element)) activeMappingPicker.close();
+    for (const picker of rows.querySelectorAll('.mapping-quantity-picker')) picker.selectbox.destroy();
     rows.replaceChildren();
     for (const value of values) add(value.path, value.code);
     updateEmpty();
@@ -150,7 +99,7 @@ function editProfile(p) {
   (p ? f.name : f.id).focus({preventScroll: true});
 }
 $('#profile-dialog').addEventListener('close', () => {
-  if (activeMappingPicker) activeMappingPicker.close();
+  for (const picker of $('#mapping-rows').querySelectorAll('.mapping-quantity-picker')) picker.selectbox.close();
   const previous = editingProfileId; editingProfileId = ''; renderProfiles();
   $('#profile-dialog .dialog-notice').hidden = true;
   const button = [...$('#profile-rows').querySelectorAll('button')].find(b => b.dataset.profileId === previous);
