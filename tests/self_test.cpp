@@ -115,7 +115,7 @@ void test_zigbee() {
         if (!rejected) throw std::runtime_error("Suppression Zigbee sans confirmation.");
         BackupService exporter(source.database(),cleanup.path,&source.zigbee_database());
         BackupService importer(target.database(),cleanup.path,&target.zigbee_database());
-        auto file=exporter.create({"quantities","profiles","devices","history","zigbee_mqtt","zigbee_devices","zigbee_history"});
+        auto file=exporter.create({"quantities","profiles","lorawan_devices","lorawan_history","zigbee_mqtt","zigbee_devices","zigbee_history"});
         {
             std::ifstream archive(file->path());
             std::string line;
@@ -124,7 +124,7 @@ void test_zigbee() {
                 auto item=json::parse(line);
                 if (!item.contains("section")) continue;
                 auto section=item.at("section").get<std::string>();
-                if (section!="devices" && section!="history" && section!="zigbee_devices" && section!="zigbee_history") continue;
+                if (section!="lorawan_devices" && section!="lorawan_history" && section!="zigbee_devices" && section!="zigbee_history") continue;
                 const auto& row=item.at("data");
                 auto id=row.at("sensorId").get<std::string>();
                 if (row.contains("deveui") || row.contains("ieee")) throw std::runtime_error("Adresse native dans la sauvegarde.");
@@ -144,7 +144,7 @@ void test_zigbee() {
         catch (const std::runtime_error&) { rejected=true; }
         if (!rejected || !target.zigbee().devices().empty())
             throw std::runtime_error("Dépendance de l’historique Zigbee non vérifiée.");
-        importer.restore(file->path(),{"quantities","profiles","devices","history","zigbee_mqtt","zigbee_devices","zigbee_history"},"admin");
+        importer.restore(file->path(),{"quantities","profiles","lorawan_devices","lorawan_history","zigbee_mqtt","zigbee_devices","zigbee_history"},"admin");
         if (SensorMeasurements(target).recent(10,{"TMP"},{lora_id,zigbee}).size()!=2)
             throw std::runtime_error("Restauration mixte incorrecte.");
         importer.restore(file->path(),{"zigbee_history"},"admin");
@@ -177,37 +177,37 @@ void test_backups() {
         source.measurements().record_measurements(eui,"2026-01-01T10:00:00.000Z",
             [](const json&){return MeasurementValues{{"XYZ",12.5}};});
         BackupService export_service(source.database(),cleanup.path), import_service(target.database(),cleanup.path);
-        auto file=export_service.create({"mqtt","quantities","profiles","devices","users","history"});
+        auto file=export_service.create({"lorawan_mqtt","quantities","profiles","lorawan_devices","users","lorawan_history"});
         auto manifest=import_service.inspect(file->path());
-        if (manifest.at("version")!=4 || manifest.at("sections").at("history")!=1 || manifest.at("sections").at("devices")!=1)
+        if (manifest.at("version")!=5 || manifest.at("sections").at("lorawan_history")!=1 || manifest.at("sections").at("lorawan_devices")!=1)
             throw std::runtime_error("Manifeste incorrect.");
         // Reject other versions at the manifest, before reading or applying any rows.
-        for (int version : {1,2,3,5}) {
+        for (int version : {1,2,3,4,6}) {
             auto incompatible=import_service.temporary_file();
             { std::ofstream out(incompatible->path());
               out << json{{"format","heat-control-backup"},{"version",version},
                   {"created_utc",manifest.at("created_utc")},{"sections",manifest.at("sections")}}.dump() << '\n'; }
             bool incompatible_rejected=false;
-            try { import_service.restore(incompatible->path(),{"history"},"admin"); }
+            try { import_service.restore(incompatible->path(),{"lorawan_history"},"admin"); }
             catch (const std::invalid_argument& e) {
                 incompatible_rejected=std::string(e.what())=="Format ou version de sauvegarde incompatible.";
             }
             if (!incompatible_rejected) throw std::runtime_error("Version incompatible non rejetée.");
         }
         bool rejected=false;
-        try { import_service.restore(file->path(),{"devices"},"admin"); }
+        try { import_service.restore(file->path(),{"lorawan_devices"},"admin"); }
         catch (const std::runtime_error&) { rejected=true; }
         if (!rejected || !target.configuration().devices().empty())
             throw std::runtime_error("Dépendance de profil non vérifiée.");
-        import_service.restore(file->path(),{"mqtt","quantities","profiles","devices","users","history"},"admin");
-        import_service.restore(file->path(),{"history"},"admin");
+        import_service.restore(file->path(),{"lorawan_mqtt","quantities","profiles","lorawan_devices","users","lorawan_history"},"admin");
+        import_service.restore(file->path(),{"lorawan_history"},"admin");
         if (target.measurements().recent().size()!=1 || target.configuration().device_measurement_count(eui)!=1)
             throw std::runtime_error("Restauration de l’historique incorrecte.");
         auto corrupt=import_service.temporary_file();
         std::filesystem::copy_file(file->path(),corrupt->path(),std::filesystem::copy_options::overwrite_existing);
         { std::ofstream out(corrupt->path(),std::ios::app); out << "corruption"; }
         rejected=false;
-        try { import_service.restore(corrupt->path(),{"history"},"admin"); }
+        try { import_service.restore(corrupt->path(),{"lorawan_history"},"admin"); }
         catch (const std::invalid_argument&) { rejected=true; }
         if (!rejected || target.measurements().recent().size()!=1)
             throw std::runtime_error("Sauvegarde corrompue acceptée.");

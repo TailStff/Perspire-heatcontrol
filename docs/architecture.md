@@ -43,7 +43,7 @@ Native addresses are translated at protocol and storage boundaries.
 
 The HTTP routes stream uploads and downloads through temporary files. Files are limited to 512 MiB and available disk space, with 32 MiB reserved. Temporary files are removed when the request or download finishes. Backups can contain MQTT credentials and password hashes and must be stored securely.
 
-Restoration validates the archive before applying selected sections in one write transaction. The Zigbee database is attached when its sections are restored. Configuration rows are merged by identifier. Selecting a history section replaces that source’s measurements. Referenced profiles, devices and quantities must exist or be included in the restore. The acting administrator must remain active. Restoring users invalidates all sessions, and restoring MQTT settings reconnects the corresponding client. Only backup version 4 is accepted. SQLite WAL does not guarantee atomic recovery across attached databases after a host crash.
+Restoration validates the archive before applying selected sections in one write transaction. The Zigbee database is attached when its sections are restored. Configuration rows are merged by identifier. Selecting a history section replaces that source’s measurements. Referenced profiles, devices and quantities must exist or be included in the restore. The acting administrator must remain active. Restoring users invalidates all sessions, and restoring MQTT settings reconnects the corresponding client. Only backup version 5 is accepted. Protocol-specific sections use the lorawan_ and zigbee_ prefixes. SQLite WAL does not guarantee atomic recovery across attached databases after a host crash.
 
 ## Helpers
 

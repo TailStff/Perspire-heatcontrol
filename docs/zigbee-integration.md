@@ -51,13 +51,13 @@ on first start. An incompatible schema is rejected.
 API sensor IDs, filters, CSV exports and new backups use `l:00124b0000000001`
 and `z:00124b0000000001` for LoRaWAN and Zigbee respectively. The API requires
 the short prefix. Native DevEUI and IEEE addresses remain in SQLite and at the
-MQTT protocol boundary. Only backup version 4 is supported.
+MQTT protocol boundary. Only backup version 5 is supported.
 The prefix distinguishes protocols while preserving all 64 address bits. No
 generated identifier is assigned. The CSV retains its columns
 `timestamp_utc;sensorId;sonde;code;valeur`.
 Quantity labels and units come from the shared quantity registry.
 
-Backup version 4 uses `sensorId` for both protocols. Earlier versions are
+Backup version 5 uses `sensorId` for both protocols and lorawan_ and zigbee_ prefixes for protocol-specific sections. Earlier versions are
 rejected during inspection and restoration. Zigbee configurations containing inline mappings are rejected.
 Restore quantities, profiles and Zigbee sensors before or together
 with Zigbee history. Selecting history replaces

@@ -72,7 +72,7 @@ void register_backup_routes(httplib::Server& server,BackupService& backups,Auth&
                 throw std::invalid_argument("Session administrateur expirée.");
             auto actor=user.at("username").get<std::string>();
             backups.restore(file->path(),sections,actor);
-            if (std::find(sections.begin(),sections.end(),"mqtt")!=sections.end()) mqtt.reconnect();
+            if (std::find(sections.begin(),sections.end(),"lorawan_mqtt")!=sections.end()) mqtt.reconnect();
             if (std::find(sections.begin(),sections.end(),"zigbee_mqtt")!=sections.end()) zigbee_mqtt.reconnect();
             if (std::find(sections.begin(),sections.end(),"users")!=sections.end()) auth.invalidate_sessions();
             return json{{"ok",true},{"reauthenticate",std::find(sections.begin(),sections.end(),"users")!=sections.end()}};

@@ -25,7 +25,7 @@ namespace {
 constexpr std::size_t max_file = 512ULL*1024*1024;
 constexpr std::size_t max_line = 131072;
 constexpr std::uintmax_t reserve_space = 32ULL*1024*1024;
-constexpr int backup_version = 4;
+constexpr int backup_version = 5;
 enum class Kind { Text, Integer, Real, NullableReal };
 struct Field { const char* name; Kind kind; };
 struct Section {
@@ -37,13 +37,13 @@ struct Section {
 // Order also defines the foreign-key dependency order during restoration.
 const std::vector<Section>& definitions() {
     static const std::vector<Section> sections={
-        {"mqtt","settings",{{"id",Kind::Integer},{"value",Kind::Text}},"id"},
+        {"lorawan_mqtt","settings",{{"id",Kind::Integer},{"value",Kind::Text}},"id"},
         {"quantities","quantities",{{"code",Kind::Text},{"label",Kind::Text},{"unit",Kind::Text},
           {"documented",Kind::Integer},{"icon",Kind::Text},{"display_min",Kind::NullableReal},{"display_max",Kind::NullableReal}},"code"},
         {"profiles","profiles",{{"id",Kind::Text},{"name",Kind::Text},{"mappings",Kind::Text},{"description",Kind::Text}},"id"},
-        {"devices","devices",{{"deveui",Kind::Text},{"name",Kind::Text},{"profile",Kind::Text},{"enabled",Kind::Integer},{"color",Kind::Text}},"deveui"},
+        {"lorawan_devices","devices",{{"deveui",Kind::Text},{"name",Kind::Text},{"profile",Kind::Text},{"enabled",Kind::Integer},{"color",Kind::Text}},"deveui"},
         {"users","users",{{"username",Kind::Text},{"role",Kind::Text},{"enabled",Kind::Integer},{"password_hash",Kind::Text}},"username"},
-        {"history","measurements",{{"timestamp_utc",Kind::Text},{"deveui",Kind::Text},{"type",Kind::Text},{"value",Kind::Real}},nullptr},
+        {"lorawan_history","measurements",{{"timestamp_utc",Kind::Text},{"deveui",Kind::Text},{"type",Kind::Text},{"value",Kind::Real}},nullptr},
         {"zigbee_mqtt","zigbee.settings",{{"id",Kind::Integer},{"value",Kind::Text}},"id"},
         {"zigbee_devices","zigbee.devices",{{"ieee",Kind::Text},{"name",Kind::Text},{"topic",Kind::Text},
           {"enabled",Kind::Integer},{"color",Kind::Text},{"mappings",Kind::Text}},"ieee"},
