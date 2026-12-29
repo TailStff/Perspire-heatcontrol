@@ -25,7 +25,7 @@ namespace {
 constexpr std::size_t max_file = 512ULL*1024*1024;
 constexpr std::size_t max_line = 131072;
 constexpr std::uintmax_t reserve_space = 32ULL*1024*1024;
-constexpr int backup_version = 5;
+constexpr int backup_version = 6;
 enum class Kind { Text, Integer, Real, NullableReal };
 struct Field { const char* name; Kind kind; };
 struct Section {
@@ -37,13 +37,13 @@ struct Section {
 // Order also defines the foreign-key dependency order during restoration.
 const std::vector<Section>& definitions() {
     static const std::vector<Section> sections={
-        {"lorawan_mqtt","settings",{{"id",Kind::Integer},{"value",Kind::Text}},"id"},
+        {"lorawan_mqtt","lorawan.settings",{{"id",Kind::Integer},{"value",Kind::Text}},"id"},
         {"quantities","quantities",{{"code",Kind::Text},{"label",Kind::Text},{"unit",Kind::Text},
-          {"documented",Kind::Integer},{"icon",Kind::Text},{"display_min",Kind::NullableReal},{"display_max",Kind::NullableReal}},"code"},
+          {"icon",Kind::Text},{"display_min",Kind::NullableReal},{"display_max",Kind::NullableReal}},"code"},
         {"profiles","profiles",{{"id",Kind::Text},{"name",Kind::Text},{"mappings",Kind::Text},{"description",Kind::Text}},"id"},
-        {"lorawan_devices","devices",{{"deveui",Kind::Text},{"name",Kind::Text},{"profile",Kind::Text},{"enabled",Kind::Integer},{"color",Kind::Text}},"deveui"},
+        {"lorawan_devices","lorawan.devices",{{"deveui",Kind::Text},{"name",Kind::Text},{"profile",Kind::Text},{"enabled",Kind::Integer},{"color",Kind::Text}},"deveui"},
         {"users","users",{{"username",Kind::Text},{"role",Kind::Text},{"enabled",Kind::Integer},{"password_hash",Kind::Text}},"username"},
-        {"lorawan_history","measurements",{{"timestamp_utc",Kind::Text},{"deveui",Kind::Text},{"type",Kind::Text},{"value",Kind::Real}},nullptr},
+        {"lorawan_history","lorawan.measurements",{{"timestamp_utc",Kind::Text},{"deveui",Kind::Text},{"type",Kind::Text},{"value",Kind::Real}},nullptr},
         {"zigbee_mqtt","zigbee.settings",{{"id",Kind::Integer},{"value",Kind::Text}},"id"},
         {"zigbee_devices","zigbee.devices",{{"ieee",Kind::Text},{"name",Kind::Text},{"topic",Kind::Text},
           {"enabled",Kind::Integer},{"color",Kind::Text},{"mappings",Kind::Text}},"ieee"},
@@ -250,6 +250,9 @@ void validate_row(sqlite3* db,std::size_t section,const json& row) {
             static const std::regex color_pattern("^#[0-9a-fA-F]{6}$");
             if (normalize_eui(eui)!=eui || name.empty() || name.size()>120 || !valid_profile(text("profile")) ||
                 !std::regex_match(color,color_pattern)) throw std::invalid_argument("Sonde invalide.");
+            SqliteStatement exists(db,"SELECT 1 FROM profiles WHERE id=?");
+            exists.bind(1,text("profile"));
+            if (!exists.step()) throw std::runtime_error("Profil LoRaWAN absent.");
             break;
         }
         case 4: {
@@ -267,6 +270,9 @@ void validate_row(sqlite3* db,std::size_t section,const json& row) {
             if (format_utc_timestamp(parse_utc_timestamp(timestamp))!=timestamp ||
                 normalize_eui(eui)!=eui || !valid_code(text("type")))
                 throw std::invalid_argument("Mesure historique invalide.");
+            SqliteStatement exists(db,"SELECT 1 FROM quantities WHERE code=?");
+            exists.bind(1,text("type"));
+            if (!exists.step()) throw std::runtime_error("Grandeur LoRaWAN absente.");
             break;
         }
         case 6:
@@ -320,8 +326,8 @@ BackupFile::BackupFile(const std::string& directory) {
 }
 BackupFile::~BackupFile() { if (!path_.empty()) std::remove(path_.c_str()); }
 
-BackupService::BackupService(Database& database,std::string temporary_directory,Database* zigbee)
-    : database_(database),zigbee_(zigbee),temporary_directory_(std::move(temporary_directory)) {}
+BackupService::BackupService(Database& database,Database& lorawan,Database& zigbee,std::string temporary_directory)
+    : database_(database),lorawan_(lorawan),zigbee_(zigbee),temporary_directory_(std::move(temporary_directory)) {}
 std::shared_ptr<BackupFile> BackupService::temporary_file() const {
     return std::make_shared<BackupFile>(temporary_directory_);
 }
@@ -331,21 +337,30 @@ std::shared_ptr<BackupFile> BackupService::create(const std::vector<std::string>
     auto file=temporary_file();
     SqliteReader reader(database_.path());
     execute(reader.get(),"BEGIN");
+    std::unique_ptr<SqliteReader> lorawan_reader;
+    if (selected.count(0) || selected.count(3) || selected.count(5)) {
+        lorawan_reader=std::make_unique<SqliteReader>(lorawan_.path());
+        execute(lorawan_reader->get(),"BEGIN");
+    }
     std::unique_ptr<SqliteReader> zigbee_reader;
     if (*selected.rbegin()>=6) {
-        if (!zigbee_) throw std::invalid_argument("Stockage Zigbee indisponible.");
-        zigbee_reader=std::make_unique<SqliteReader>(zigbee_->path());
+        zigbee_reader=std::make_unique<SqliteReader>(zigbee_.path());
         execute(zigbee_reader->get(),"BEGIN");
     }
-    auto connection=[&](std::size_t index) { return index>=6 ? zigbee_reader->get() : reader.get(); };
-    auto table_for=[](const Section& section,std::size_t index) {
+    auto connection=[&](std::size_t index) {
+        if (index>=6) return zigbee_reader->get();
+        if (index==0 || index==3 || index==5) return lorawan_reader->get();
+        return reader.get();
+    };
+    auto table_for=[](const Section& section) {
         std::string table=section.table;
-        return index>=6 ? table.substr(7) : table;
+        auto dot=table.find('.');
+        return dot==std::string::npos ? table : table.substr(dot+1);
     };
     json sections=json::object();
     const auto& defs=definitions();
     for (auto index : selected) {
-        auto sql="SELECT COUNT(*) FROM "+table_for(defs[index],index);
+        auto sql="SELECT COUNT(*) FROM "+table_for(defs[index]);
         SqliteStatement count(connection(index),sql.c_str()); count.step();
         sections[defs[index].name]=count.int64(0);
     }
@@ -364,7 +379,7 @@ std::shared_ptr<BackupFile> BackupService::create(const std::vector<std::string>
     auto line=manifest.dump(); write_line(line); digest.line(line);
     for (auto index : selected) {
         const auto& section=defs[index];
-        auto sql="SELECT "+columns(section)+" FROM "+table_for(section,index)+" ORDER BY "+(section.key ? section.key : "id");
+        auto sql="SELECT "+columns(section)+" FROM "+table_for(section)+" ORDER BY "+(section.key ? section.key : "id");
         SqliteStatement query(connection(index),sql.c_str());
         while (query.step()) {
             json row=json::object();
@@ -385,6 +400,7 @@ std::shared_ptr<BackupFile> BackupService::create(const std::vector<std::string>
     output.close();
     if (!output) throw std::runtime_error("Finalisation de la sauvegarde impossible.");
     execute(reader.get(),"COMMIT");
+    if (lorawan_reader) execute(lorawan_reader->get(),"COMMIT");
     if (zigbee_reader) execute(zigbee_reader->get(),"COMMIT");
     return file;
 }
@@ -400,29 +416,31 @@ json BackupService::restore(const std::string& path,const std::vector<std::strin
     for (auto index : selected)
         if (!manifest.at("sections").contains(definitions()[index].name))
             throw std::invalid_argument("Section absente de la sauvegarde.");
+    bool has_lora=selected.count(0) || selected.count(3) || selected.count(5);
     bool has_zigbee=*selected.rbegin()>=6;
-    if (has_zigbee && !zigbee_) throw std::invalid_argument("Stockage Zigbee indisponible.");
-    std::unique_lock<std::mutex> lock(database_.mutex(),std::defer_lock);
-    std::unique_lock<std::mutex> zigbee_lock;
-    if (has_zigbee) {
-        zigbee_lock=std::unique_lock<std::mutex>(zigbee_->mutex(),std::defer_lock);
-        std::lock(lock,zigbee_lock);
-    } else lock.lock();
+    std::scoped_lock lock(database_.mutex(),lorawan_.mutex(),zigbee_.mutex());
     auto* db=database_.handle();
-    // Attach while both repository locks are held. One transaction rolls back
+    // Attach while the repository locks are held. One transaction rolls back
     // all selected sections on validation or constraint errors.
     struct Attachment {
         sqlite3* db;
-        bool attached=false;
-        ~Attachment() { if (attached) sqlite3_exec(db,"DETACH DATABASE zigbee",nullptr,nullptr,nullptr); }
+        bool lora=false,zigbee=false;
+        ~Attachment() {
+            if (zigbee) sqlite3_exec(db,"DETACH DATABASE zigbee",nullptr,nullptr,nullptr);
+            if (lora) sqlite3_exec(db,"DETACH DATABASE lorawan",nullptr,nullptr,nullptr);
+        }
     } attachment{db};
+    if (has_lora) {
+        SqliteStatement attach(db,"ATTACH DATABASE ? AS lorawan");
+        attach.bind(1,lorawan_.path()); attach.step(); attachment.lora=true;
+    }
     if (has_zigbee) {
         SqliteStatement attach(db,"ATTACH DATABASE ? AS zigbee");
-        attach.bind(1,zigbee_->path()); attach.step(); attachment.attached=true;
+        attach.bind(1,zigbee_.path()); attach.step(); attachment.zigbee=true;
     }
     database_.exec("BEGIN IMMEDIATE");
     try {
-        if (selected.count(5)) database_.exec("DELETE FROM measurements");
+        if (selected.count(5)) database_.exec("DELETE FROM lorawan.measurements");
         if (selected.count(8)) database_.exec("DELETE FROM zigbee.measurements");
         std::vector<std::unique_ptr<SqliteStatement>> statements(definitions().size());
         scan(path,[&](std::size_t index,const json& row) {

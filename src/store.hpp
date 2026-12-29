@@ -11,6 +11,7 @@
 // Owns the protocol databases and exposes their repositories and sensor models.
 class Store {
     Database database_;
+    Database lorawan_database_;
     ConfigurationRepository configuration_;
     UserRepository accounts_;
     MeasurementStore measurements_;
@@ -18,12 +19,15 @@ class Store {
     ZigbeeRepository zigbee_;
 public:
     explicit Store(const std::string& path)
-        : database_(path), configuration_(database_), accounts_(database_), measurements_(database_),
+        : database_(path),
+          lorawan_database_(path==":memory:" ? path : path+".lorawan",DatabaseSchema::LoraWan),
+          configuration_(database_,lorawan_database_), accounts_(database_), measurements_(lorawan_database_,configuration_),
           zigbee_database_(path==":memory:" ? path : path+".zigbee",DatabaseSchema::Zigbee), zigbee_(zigbee_database_,configuration_) {}
     Store(const Store&) = delete;
     Store& operator=(const Store&) = delete;
     const std::string& path() const { return database_.path(); }
     Database& database() { return database_; }
+    Database& lorawan_database() { return lorawan_database_; }
     ConfigurationRepository& configuration() { return configuration_; }
     UserRepository& accounts() { return accounts_; }
     MeasurementStore& measurements() { return measurements_; }

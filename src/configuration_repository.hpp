@@ -9,8 +9,9 @@ class Database;
 // Persists MQTT settings, JSON profiles, devices and quantities.
 class ConfigurationRepository {
     Database& database_;
+    Database& lorawan_database_;
 public:
-    explicit ConfigurationRepository(Database& database) : database_(database) {}
+    ConfigurationRepository(Database& database,Database& lorawan) : database_(database),lorawan_database_(lorawan) {}
     json settings();
     void save_settings(const json& settings);
     json profiles();
@@ -22,5 +23,6 @@ public:
     std::int64_t device_measurement_count(const std::string& deveui);
     std::int64_t delete_device(const std::string& deveui,bool delete_history);
     json quantities();
+    bool has_quantity(const std::string& code);
     void save_quantity(const json& quantity,bool create = false);
 };

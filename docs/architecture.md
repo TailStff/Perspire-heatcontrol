@@ -2,7 +2,7 @@
 
 ## Storage
 
-`Store` owns the LoRaWAN and Zigbee databases and exposes repositories. It controls their lifetime and does not implement SQL operations.
+`Store` owns the shared, LoRaWAN and Zigbee databases and exposes repositories. It controls their lifetime and does not implement SQL operations. The shared database contains users, profiles and quantities. The `.lorawan` and `.zigbee` sidecars contain each protocol's settings, devices and measurements.
 
 | Component | Responsibility |
 | --- | --- |
@@ -12,7 +12,9 @@
 | `MeasurementStore` | Record decoded measurements, retrieve recent rows and stream CSV exports. |
 | `MeasurementRepository` | Execute time-range aggregation queries using a separate read-only connection. |
 
-Repository operations lock the shared database mutex while using the connection. CSV exports and aggregation queries use separate read-only connections so they do not hold that mutex while reading. The database and repositories must outlive their callers.
+Repository operations lock the corresponding database mutex while using the connection. Profile and quantity references across databases are validated by the application because SQLite foreign keys cannot cross database files. Each protocol enforces its local measurement-to-device foreign key. CSV exports and aggregation queries use separate read-only connections. The databases and repositories must outlive their callers.
+
+New databases are initialized with the current schema. Existing databases are validated at startup and incompatible schemas are rejected without changing their data. Normal connections use WAL.
 
 Device deletion checks the measurement count inside a write transaction. Devices with history require explicit permission to delete their measurements. The device and its history are then removed atomically. Disabling a device keeps its history available.
 
@@ -35,7 +37,7 @@ Native addresses are translated at protocol and storage boundaries.
 
 `HttpServer` owns the HTTPS server and wires its components together. `HttpAccess` applies request access rules and registers session routes. `http/resource_routes.*` registers account and configuration endpoints, and `http/measurement_routes.*` handles series queries. Static assets, status, recent measurements and USB endpoints are registered by the server. The USB adapter communicates with the host helper and streams CSV data from `SensorMeasurements`.
 
-`main.cpp` handles command-line modes, startup and shutdown. It owns the lifetime of the store, MQTT service and HTTP server. The database schema remains fixed and is checked when the store opens.
+`main.cpp` handles command-line modes, startup and shutdown. It owns the lifetime of the store, MQTT service and HTTP server. The schemas are checked when the store opens.
 
 ## Backups
 
@@ -43,7 +45,7 @@ Native addresses are translated at protocol and storage boundaries.
 
 The HTTP routes stream uploads and downloads through temporary files. Files are limited to 512 MiB and available disk space, with 32 MiB reserved. Temporary files are removed when the request or download finishes. Backups can contain MQTT credentials and password hashes and must be stored securely.
 
-Restoration validates the archive before applying selected sections in one write transaction. The Zigbee database is attached when its sections are restored. Configuration rows are merged by identifier. Selecting a history section replaces that source’s measurements. Referenced profiles, devices and quantities must exist or be included in the restore. The acting administrator must remain active. Restoring users invalidates all sessions, and restoring MQTT settings reconnects the corresponding client. Only backup version 5 is accepted. Protocol-specific sections use the lorawan_ and zigbee_ prefixes. SQLite WAL does not guarantee atomic recovery across attached databases after a host crash.
+Restoration validates the archive before applying selected sections in one write transaction. The Zigbee database is attached when its sections are restored. Configuration rows are merged by identifier. Selecting a history section replaces that source’s measurements. Referenced profiles, devices and quantities must exist or be included in the restore. The acting administrator must remain active. Restoring users invalidates all sessions, and restoring MQTT settings reconnects the corresponding client. Only backup version 6 is accepted. Protocol-specific sections use the lorawan_ and zigbee_ prefixes. SQLite WAL does not guarantee atomic recovery across attached databases after a host crash.
 
 ## Helpers
 

@@ -42,9 +42,11 @@ Dans **Grandeurs**, créez une grandeur avec son code, son libellé et son unit�
 
 Dans **Profils JSON**, une description facultative peut être renseignée à la création ou à la modification du profil. Elle apparaît dans la liste des profils et reste indépendante des correspondances JSON.
 
-Une base neuve est initialisée au schéma courant. Une base existante au même schéma conserve ses données. Une base dont le schéma diffère est refusée au démarrage.
+Le volume `/data` contient trois bases SQLite. `heat-control.sqlite` conserve les utilisateurs, profils et grandeurs partagés. `heat-control.sqlite.lorawan` contient les paramètres MQTT, sondes et mesures LoRaWAN. `heat-control.sqlite.zigbee` contient les données Zigbee.
 
-Sauvegardez le volume avant le déploiement. Seules les sauvegardes applicatives au format version 4 sont acceptées à la restauration ; les versions antérieures sont refusées.
+Les bases neuves sont initialisées au schéma courant. Les bases existantes sont validées au démarrage. Un schéma incompatible est refusé sans modification de ses données.
+
+Sauvegardez le volume complet avant le déploiement. Seules les sauvegardes applicatives au format version 6 sont acceptées à la restauration.
 
 Dans **Sondes**, le tableau LoRaWAN affiche le nom d’affichage, l’identifiant `l:`, le profil et l’état. Les sondes Zigbee utilisent le préfixe `z:`.
 

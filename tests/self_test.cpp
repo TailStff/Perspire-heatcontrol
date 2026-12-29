@@ -15,6 +15,12 @@
 #include <unistd.h>
 
 namespace {
+// Remove all files created by Store for a temporary SQLite path.
+void remove_test_databases(const std::string& path) {
+    for (const char* database : {"",".lorawan",".zigbee"})
+        for (const char* journal : {"","-wal","-shm","-journal"})
+            std::remove((path+database+journal).c_str());
+}
 // Build complete current-format configuration records for repository tests.
 json test_device(json data) {
     if (!data.contains("color")) data["color"]="#176b87";
@@ -113,8 +119,8 @@ void test_zigbee() {
         try { source.zigbee().delete_device(ieee,false); }
         catch (const std::invalid_argument&) { rejected=true; }
         if (!rejected) throw std::runtime_error("Suppression Zigbee sans confirmation.");
-        BackupService exporter(source.database(),cleanup.path,&source.zigbee_database());
-        BackupService importer(target.database(),cleanup.path,&target.zigbee_database());
+        BackupService exporter(source.database(),source.lorawan_database(),source.zigbee_database(),cleanup.path);
+        BackupService importer(target.database(),target.lorawan_database(),target.zigbee_database(),cleanup.path);
         auto file=exporter.create({"quantities","profiles","lorawan_devices","lorawan_history","zigbee_mqtt","zigbee_devices","zigbee_history"});
         {
             std::ifstream archive(file->path());
@@ -176,13 +182,14 @@ void test_backups() {
         source.configuration().save_device(test_device({{"deveui",eui},{"name","Sonde"},{"profile","CUSTOM"}}));
         source.measurements().record_measurements(eui,"2026-01-01T10:00:00.000Z",
             [](const json&){return MeasurementValues{{"XYZ",12.5}};});
-        BackupService export_service(source.database(),cleanup.path), import_service(target.database(),cleanup.path);
+        BackupService export_service(source.database(),source.lorawan_database(),source.zigbee_database(),cleanup.path);
+        BackupService import_service(target.database(),target.lorawan_database(),target.zigbee_database(),cleanup.path);
         auto file=export_service.create({"lorawan_mqtt","quantities","profiles","lorawan_devices","users","lorawan_history"});
         auto manifest=import_service.inspect(file->path());
-        if (manifest.at("version")!=5 || manifest.at("sections").at("lorawan_history")!=1 || manifest.at("sections").at("lorawan_devices")!=1)
+        if (manifest.at("version")!=6 || manifest.at("sections").at("lorawan_history")!=1 || manifest.at("sections").at("lorawan_devices")!=1)
             throw std::runtime_error("Manifeste incorrect.");
         // Reject other versions at the manifest, before reading or applying any rows.
-        for (int version : {1,2,3,4,6}) {
+        for (int version : {1,2,3,4,5,7}) {
             auto incompatible=import_service.temporary_file();
             { std::ofstream out(incompatible->path());
               out << json{{"format","heat-control-backup"},{"version",version},
@@ -227,13 +234,15 @@ void test_fixed_schema() {
     close(fd);
     struct Cleanup {
         std::string path;
-        ~Cleanup() { std::remove(path.c_str()); std::remove((path+"-wal").c_str()); std::remove((path+"-shm").c_str()); }
+        ~Cleanup() { remove_test_databases(path); }
     } cleanup{name};
     {
         Store db(name);
         bool battery=false;
-        for (const auto& q : db.configuration().quantities()) if (q.at("code")=="BAT")
-            battery=q.at("label")=="Tension batterie" && q.at("unit")=="V" && q.at("icon")=="battery";
+        for (const auto& q : db.configuration().quantities()) {
+            if (q.at("code")=="BAT")
+                battery=q.at("label")=="Tension batterie" && q.at("unit")=="V" && q.at("icon")=="battery";
+        }
         if (!battery) throw std::runtime_error("Grandeur batterie par défaut incorrecte");
         db.configuration().save_device(test_device({{"deveui","a840411e1e5b6cb1"},{"name","Test"},{"profile","LHT52"},{"color","#123abc"}}));
         db.configuration().save_quantity(test_quantity({{"code","TMP"},{"label","Température"},{"unit","°C"},{"icon","other"},
@@ -299,7 +308,7 @@ void test_csv_export() {
     close(fd);
     struct Cleanup {
         std::string path;
-        ~Cleanup() { std::remove(path.c_str()); std::remove((path+"-wal").c_str()); std::remove((path+"-shm").c_str()); }
+        ~Cleanup() { remove_test_databases(path); }
     } cleanup{name};
     Store db(name);
     db.configuration().save_device(test_device({{"deveui","a840411e1e5b6cb1"},{"name","=Sonde \"A\""},{"profile","LHT52"}}));
@@ -324,7 +333,7 @@ void test_measurement_queries() {
     close(fd);
     struct Cleanup {
         std::string path;
-        ~Cleanup() { std::remove(path.c_str()); std::remove((path+"-wal").c_str()); std::remove((path+"-shm").c_str()); }
+        ~Cleanup() { remove_test_databases(path); }
     } cleanup{name};
     Store db(name);
     db.configuration().save_device(test_device({{"deveui","a840411e1e5b6cb1"},{"name","Salon"},{"profile","LHT52"}}));

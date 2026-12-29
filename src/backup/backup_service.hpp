@@ -23,10 +23,11 @@ public:
 // Creates and restores versioned, checksummed JSON Lines archives.
 class BackupService {
     Database& database_;
-    Database* zigbee_;
+    Database& lorawan_;
+    Database& zigbee_;
     std::string temporary_directory_;
 public:
-    explicit BackupService(Database& database,std::string temporary_directory="/data",Database* zigbee=nullptr);
+    BackupService(Database& database,Database& lorawan,Database& zigbee,std::string temporary_directory="/data");
     std::shared_ptr<BackupFile> temporary_file() const;
     std::shared_ptr<BackupFile> create(const std::vector<std::string>& sections) const;
     json inspect(const std::string& path) const;

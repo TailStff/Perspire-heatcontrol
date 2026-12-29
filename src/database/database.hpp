@@ -3,7 +3,7 @@
 #include <string>
 
 struct sqlite3;
-enum class DatabaseSchema { HeatControl, Zigbee };
+enum class DatabaseSchema { HeatControl, LoraWan, Zigbee };
 
 // Owns the SQLite connection and serializes access to it.
 class Database {

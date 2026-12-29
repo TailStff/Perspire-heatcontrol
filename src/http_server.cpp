@@ -38,7 +38,7 @@ struct HttpServer::Impl {
 
     Impl(Store& db,MqttService& mqtt_service,ZigbeeMqttService& zigbee_mqtt)
         : store(db), server("/data/server.crt","/data/server.key"), auth(db.accounts()), access(auth),
-          measurements(db.path()), backups(db.database(),"/data",&db.zigbee_database()) {
+          measurements(db.path()), backups(db.database(),db.lorawan_database(),db.zigbee_database()) {
         if (!server.is_valid()) throw std::runtime_error("Certificat HTTPS invalide");
         server.set_payload_max_length(512ULL*1024*1024);
         access.install(server);

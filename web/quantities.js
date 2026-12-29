@@ -1,6 +1,6 @@
 'use strict';
 
-let creatingQuantity = false, editingQuantityCode = '';
+let creatingQuantity = false, editingQuantityCode = '', quantityIconSelect = null;
 function editQuantity(q, creating = false) {
   creatingQuantity = creating;
   editingQuantityCode = q?.code || '';
@@ -11,28 +11,36 @@ function editQuantity(q, creating = false) {
   f.label.value = q?.label || ''; f.unit.value = q?.unit || '';
   f.display_min.value = q?.display_min ?? ''; f.display_max.value = q?.display_max ?? '';
   setQuantityIcon(q?.icon || 'other');
-  quantityIconSelect.close(); notice(''); renderQuantities();
+  getQuantityIconSelect().close(); notice(''); renderQuantities();
   $('#quantity-dialog').showModal();
   (creating ? f.code : f.label).focus({ preventScroll: true });
 }
-const quantityIconSelect = new PrettySelectbox($('#quantity-icon'), {
-  placement: 'auto', labelledBy: 'icon-label',
-  renderOption: option => {
-    const content = document.createDocumentFragment();
-    content.append(iconImage(option.value), document.createTextNode(option.label));
-    return content;
+// Create the control only when the options or editor are needed. A failed
+// construction can be retried without leaving an uninitialized binding.
+function getQuantityIconSelect() {
+  if (!quantityIconSelect) {
+    quantityIconSelect = new PrettySelectbox($('#quantity-icon'), {
+      placement: 'auto', labelledBy: 'icon-label',
+      renderOption: option => {
+        const content = document.createDocumentFragment();
+        content.append(iconImage(option.value), document.createTextNode(option.label));
+        return content;
+      }
+    });
   }
-});
+  return quantityIconSelect;
+}
 
 function setQuantityIcon(id) {
   const icon = state.icons.find(i => i.id === id) || state.icons.find(i => i.id === 'other');
-  if (icon) quantityIconSelect.setValue(icon.id);
+  if (icon) getQuantityIconSelect().setValue(icon.id);
 }
 
 async function reloadIcons() {
   state.icons = await api('icons');
   $('#quantity-icon').replaceChildren(...state.icons.map(icon => new Option(icon.label, icon.id)));
-  quantityIconSelect.refresh();
+  if (quantityIconSelect) quantityIconSelect.refresh();
+  else getQuantityIconSelect();
   setQuantityIcon('other');
 }
 function renderQuantities() {
@@ -40,7 +48,7 @@ function renderQuantities() {
   for (const q of state.quantities) {
     const row = document.createElement('tr'); row.classList.toggle('editing-quantity', q.code === editingQuantityCode);
     const code = document.createElement('th'); code.scope = 'row'; code.textContent = q.code; row.append(code);
-    for (const value of [q.label + (q.documented ? '' : ' (à documenter)'), q.unit || '—']) {
+    for (const value of [q.label, q.unit || '—']) {
       const cell = document.createElement('td'); cell.textContent = value; row.append(cell);
     }
     const icon = document.createElement('td'), iconLabel = document.createElement('span');
@@ -65,7 +73,7 @@ $('#new-quantity').onclick = () => editQuantity(null, true);
 $('#cancel-quantity').onclick = () => $('#quantity-dialog').close();
 $('#quantity-dialog').addEventListener('close', () => {
   const previous = editingQuantityCode; editingQuantityCode = ''; creatingQuantity = false;
-  quantityIconSelect.close(); renderQuantities();
+  quantityIconSelect?.close(); renderQuantities();
   $('#quantity-dialog .dialog-notice').hidden = true;
   const button = [...$('#quantity-rows').querySelectorAll('button')].find(b => b.dataset.quantityCode === previous);
   (button || $('#new-quantity')).focus();

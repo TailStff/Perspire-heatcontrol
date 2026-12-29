@@ -6,7 +6,7 @@
 #include <filesystem>
 
 MeasurementQueryService::MeasurementQueryService(const std::string& path)
-    : lora_(path),zigbee_(path+".zigbee",true),zigbee_path_(path+".zigbee") {}
+    : lora_(path+".lorawan"),zigbee_(path+".zigbee",true),zigbee_path_(path+".zigbee") {}
 
 std::vector<MeasurementSeries> MeasurementQueryService::execute(MeasurementQuery q) const {
     if (!valid_code(q.code)) throw std::invalid_argument("Code de grandeur invalide.");

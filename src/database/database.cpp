@@ -18,11 +18,13 @@ namespace {
 void validate_schema(sqlite3* db, const std::set<std::string>& tables,DatabaseSchema kind) {
     using Schema=std::vector<std::pair<std::string,std::set<std::string>>>;
     const Schema heat_control={
-        {"settings",{"id","value"}},
         {"profiles",{"id","name","mappings","description"}},
         {"users",{"username","role","enabled","password_hash"}},
+        {"quantities",{"code","label","unit","icon","display_min","display_max"}}
+    };
+    const Schema lorawan={
+        {"settings",{"id","value"}},
         {"devices",{"deveui","name","profile","enabled","color"}},
-        {"quantities",{"code","label","unit","documented","icon","display_min","display_max"}},
         {"measurements",{"id","timestamp_utc","deveui","type","value"}}
     };
     const Schema zigbee={
@@ -30,7 +32,8 @@ void validate_schema(sqlite3* db, const std::set<std::string>& tables,DatabaseSc
         {"devices",{"ieee","name","topic","enabled","color","mappings"}},
         {"measurements",{"id","timestamp_utc","ieee","type","value"}}
     };
-    const auto& schema=kind==DatabaseSchema::Zigbee ? zigbee : heat_control;
+    const auto& schema=kind==DatabaseSchema::Zigbee ? zigbee :
+        kind==DatabaseSchema::LoraWan ? lorawan : heat_control;
     auto incompatible=[] { throw std::runtime_error("Schéma SQLite incompatible avec cette version."); };
     if (tables.size()!=schema.size()) incompatible();
     for (const auto& [table,expected] : schema) {
@@ -75,26 +78,28 @@ Database::Database(const std::string& path,DatabaseSchema schema) : path_(path) 
                          "CREATE INDEX idx_zigbee_device_time ON measurements(ieee,timestamp_utc);"
                          "CREATE INDEX idx_zigbee_type_time ON measurements(type,timestamp_utc);"
                          R"SQL(INSERT INTO settings VALUES(1,'{"host":"127.0.0.1","port":1883,"username":"","password":"","topic":"zigbee2mqtt"}');)SQL");
-                } else exec("CREATE TABLE settings(id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);"
+                } else if (schema==DatabaseSchema::LoraWan) exec(
+                     "CREATE TABLE settings(id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);"
+                     "CREATE TABLE devices(deveui TEXT PRIMARY KEY, name TEXT NOT NULL, profile TEXT NOT NULL, "
+                     "enabled INTEGER NOT NULL, color TEXT NOT NULL DEFAULT '#176b87');"
+                     "CREATE TABLE measurements(id INTEGER PRIMARY KEY, timestamp_utc TEXT NOT NULL, deveui TEXT NOT NULL REFERENCES devices(deveui), "
+                     "type TEXT NOT NULL, value REAL NOT NULL);"
+                     "CREATE INDEX idx_measurements_device_time ON measurements(deveui,timestamp_utc);"
+                     "CREATE INDEX idx_measurements_type_time ON measurements(type,timestamp_utc);"
+                     R"SQL(INSERT INTO settings VALUES(1,'{"host":"127.0.0.1","port":1883,"username":"","password":"","topic":"application/+/device/+/event/up"}');)SQL");
+                else exec(
                      "CREATE TABLE profiles(id TEXT PRIMARY KEY, name TEXT NOT NULL, mappings TEXT NOT NULL, description TEXT NOT NULL DEFAULT '');"
                      "CREATE TABLE users(username TEXT PRIMARY KEY, role TEXT NOT NULL CHECK(role IN ('admin','user')), "
                      "enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), password_hash TEXT NOT NULL);"
-                     "CREATE TABLE devices(deveui TEXT PRIMARY KEY, name TEXT NOT NULL, profile TEXT NOT NULL REFERENCES profiles(id), "
-                     "enabled INTEGER NOT NULL, color TEXT NOT NULL DEFAULT '#176b87');"
-                     "CREATE TABLE quantities(code TEXT PRIMARY KEY, label TEXT NOT NULL, unit TEXT NOT NULL, documented INTEGER NOT NULL, "
+                     "CREATE TABLE quantities(code TEXT PRIMARY KEY, label TEXT NOT NULL, unit TEXT NOT NULL, "
                      "icon TEXT NOT NULL DEFAULT 'other' CHECK(icon IN ('temperature','pressure','air-quality','humidity','battery','other')), "
                      "display_min REAL, display_max REAL);"
-                     "CREATE TABLE measurements(id INTEGER PRIMARY KEY, timestamp_utc TEXT NOT NULL, deveui TEXT NOT NULL REFERENCES devices(deveui), "
-                     "type TEXT NOT NULL REFERENCES quantities(code), value REAL NOT NULL);"
-                     "CREATE INDEX idx_measurements_device_time ON measurements(deveui,timestamp_utc);"
-                     "CREATE INDEX idx_measurements_type_time ON measurements(type,timestamp_utc);"
-                     R"SQL(INSERT INTO settings VALUES(1,'{"host":"127.0.0.1","port":1883,"username":"","password":"","topic":"application/+/device/+/event/up"}');)SQL"
                      R"SQL(INSERT INTO profiles(id,name,mappings,description) VALUES('LHT52','Dragino LHT52','[{"path":"/TempC_SHT","code":"TMP"},{"path":"/Hum_SHT","code":"HR"}]','');)SQL"
-                     "INSERT INTO quantities(code,label,unit,documented,icon) VALUES('TMP','Température','°C',1,'temperature');"
-                     "INSERT INTO quantities(code,label,unit,documented,icon) VALUES('HR','Humidité relative','%HR',1,'humidity');"
-                     "INSERT INTO quantities(code,label,unit,documented,icon) VALUES('BAT','Tension batterie','V',1,'battery');"
-                     "INSERT INTO quantities(code,label,unit,documented,icon) VALUES('CO2','CO₂','ppm',1,'air-quality');"
-                     "INSERT INTO quantities(code,label,unit,documented,icon) VALUES('PRS','Pression','Pa',1,'pressure');");
+                     "INSERT INTO quantities(code,label,unit,icon) VALUES('TMP','Température','°C','temperature');"
+                     "INSERT INTO quantities(code,label,unit,icon) VALUES('HR','Humidité relative','%HR','humidity');"
+                     "INSERT INTO quantities(code,label,unit,icon) VALUES('BAT','Tension batterie','V','battery');"
+                     "INSERT INTO quantities(code,label,unit,icon) VALUES('CO2','CO₂','ppm','air-quality');"
+                     "INSERT INTO quantities(code,label,unit,icon) VALUES('PRS','Pression','Pa','pressure');");
                 exec("COMMIT");
             } catch (...) { exec("ROLLBACK"); throw; }
         }

@@ -21,14 +21,14 @@ std::int64_t count_device_measurements(sqlite3* db,const std::string& eui) {
 }
 
 json ConfigurationRepository::settings() {
-    std::lock_guard<std::mutex> l(database_.mutex());
-    Statement q(database_.handle(), "SELECT value FROM settings WHERE id=1"); q.step();
+    std::lock_guard<std::mutex> l(lorawan_database_.mutex());
+    Statement q(lorawan_database_.handle(), "SELECT value FROM settings WHERE id=1"); q.step();
     return json::parse(q.str(0));
 }
 
 void ConfigurationRepository::save_settings(const json& j) {
-    std::lock_guard<std::mutex> l(database_.mutex());
-    Statement q(database_.handle(), "UPDATE settings SET value=? WHERE id=1"); q.bind(1, j.dump()); q.step();
+    std::lock_guard<std::mutex> l(lorawan_database_.mutex());
+    Statement q(lorawan_database_.handle(), "UPDATE settings SET value=? WHERE id=1"); q.bind(1, j.dump()); q.step();
 }
 
 json ConfigurationRepository::profiles() {
@@ -80,8 +80,8 @@ json ConfigurationRepository::devices() {
 }
 
 std::vector<std::unique_ptr<Sensor>> ConfigurationRepository::sensors() {
-    std::lock_guard<std::mutex> l(database_.mutex());
-    Statement q(database_.handle(), "SELECT deveui,name,profile,enabled,color FROM devices ORDER BY deveui");
+    std::lock_guard<std::mutex> l(lorawan_database_.mutex());
+    Statement q(lorawan_database_.handle(), "SELECT deveui,name,profile,enabled,color FROM devices ORDER BY deveui");
     std::vector<std::unique_ptr<Sensor>> result;
     while (q.step()) {
         result.push_back(std::make_unique<LoraWanSensor>(json{{"deveui",q.str(0)},{"name",q.str(1)},
@@ -95,8 +95,9 @@ void ConfigurationRepository::save_device(const json& j) {
     auto eui=sensor.deveui(), name=sensor.name(), color=sensor.color();
     auto profile=j.at("profile").get<std::string>();
     bool enabled=sensor.enabled();
-    std::lock_guard<std::mutex> l(database_.mutex());
-    Statement q(database_.handle(), "INSERT INTO devices(deveui,name,profile,enabled,color) VALUES(?,?,?,?,?) "
+    (void)profile_mappings(profile);
+    std::lock_guard<std::mutex> l(lorawan_database_.mutex());
+    Statement q(lorawan_database_.handle(), "INSERT INTO devices(deveui,name,profile,enabled,color) VALUES(?,?,?,?,?) "
                      "ON CONFLICT(deveui) DO UPDATE SET name=excluded.name,profile=excluded.profile,enabled=excluded.enabled,"
                      "color=excluded.color");
     q.bind(1,eui); q.bind(2,name); q.bind(3,profile); q.bind(4,enabled ? 1 : 0);
@@ -105,38 +106,45 @@ void ConfigurationRepository::save_device(const json& j) {
 
 std::int64_t ConfigurationRepository::device_measurement_count(const std::string& deveui) {
     auto eui=normalize_eui(deveui);
-    std::lock_guard<std::mutex> l(database_.mutex());
-    return count_device_measurements(database_.handle(),eui);
+    std::lock_guard<std::mutex> l(lorawan_database_.mutex());
+    return count_device_measurements(lorawan_database_.handle(),eui);
 }
 
 std::int64_t ConfigurationRepository::delete_device(const std::string& deveui,bool delete_history) {
     auto eui=normalize_eui(deveui);
-    std::lock_guard<std::mutex> l(database_.mutex());
-    database_.exec("BEGIN IMMEDIATE");
+    std::lock_guard<std::mutex> l(lorawan_database_.mutex());
+    lorawan_database_.exec("BEGIN IMMEDIATE");
     try {
-        auto count=count_device_measurements(database_.handle(),eui);
+        auto count=count_device_measurements(lorawan_database_.handle(),eui);
         if (count && !delete_history)
             throw std::invalid_argument("Cette sonde possède un historique. Confirmez sa suppression également.");
         if (count) {
-            Statement history(database_.handle(),"DELETE FROM measurements WHERE deveui=?");
+            Statement history(lorawan_database_.handle(),"DELETE FROM measurements WHERE deveui=?");
             history.bind(1,eui); history.step();
         }
-        Statement device(database_.handle(),"DELETE FROM devices WHERE deveui=?");
+        Statement device(lorawan_database_.handle(),"DELETE FROM devices WHERE deveui=?");
         device.bind(1,eui); device.step();
-        database_.exec("COMMIT");
+        lorawan_database_.exec("COMMIT");
         return count;
     } catch (...) {
-        database_.exec("ROLLBACK");
+        lorawan_database_.exec("ROLLBACK");
         throw;
     }
 }
 
+bool ConfigurationRepository::has_quantity(const std::string& code) {
+    std::lock_guard<std::mutex> l(database_.mutex());
+    Statement q(database_.handle(),"SELECT 1 FROM quantities WHERE code=?");
+    q.bind(1,code);
+    return q.step();
+}
+
 json ConfigurationRepository::quantities() {
     std::lock_guard<std::mutex> l(database_.mutex());
-    Statement q(database_.handle(), "SELECT code,label,unit,documented,icon,display_min,display_max FROM quantities ORDER BY code"); json a = json::array();
-    while (q.step()) a.push_back({{"code",q.str(0)},{"label",q.str(1)},{"unit",q.str(2)},{"documented",q.integer(3)!=0},
-                                  {"icon",q.str(4)},{"display_min",q.is_null(5) ? json(nullptr) : json(q.num(5))},
-                                  {"display_max",q.is_null(6) ? json(nullptr) : json(q.num(6))}});
+    Statement q(database_.handle(), "SELECT code,label,unit,icon,display_min,display_max FROM quantities ORDER BY code"); json a = json::array();
+    while (q.step()) a.push_back({{"code",q.str(0)},{"label",q.str(1)},{"unit",q.str(2)},
+                                  {"icon",q.str(3)},{"display_min",q.is_null(4) ? json(nullptr) : json(q.num(4))},
+                                  {"display_max",q.is_null(5) ? json(nullptr) : json(q.num(5))}});
     return a;
 }
 
@@ -164,8 +172,8 @@ void ConfigurationRepository::save_quantity(const json& j,bool create) {
     auto minimum=read_bound("display_min"), maximum=read_bound("display_max");
     if (minimum && maximum && *minimum>=*maximum)
         throw std::invalid_argument("Le minimum doit être inférieur au maximum.");
-    Statement q(database_.handle(),"INSERT INTO quantities(code,label,unit,documented,icon,display_min,display_max) VALUES(?,?,?,1,?,?,?) "
-                     "ON CONFLICT(code) DO UPDATE SET label=excluded.label,unit=excluded.unit,documented=1,"
+    Statement q(database_.handle(),"INSERT INTO quantities(code,label,unit,icon,display_min,display_max) VALUES(?,?,?,?,?,?) "
+                     "ON CONFLICT(code) DO UPDATE SET label=excluded.label,unit=excluded.unit,"
                      "icon=excluded.icon,"
                      "display_min=excluded.display_min,display_max=excluded.display_max");
     q.bind(1,code); q.bind(2,label); q.bind(3,unit); q.bind(4,icon);

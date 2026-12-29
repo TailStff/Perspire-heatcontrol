@@ -1,6 +1,7 @@
 #include "measurements/measurement_store.hpp"
 #include "measurements/csv.hpp"
 #include "common.hpp"
+#include "configuration_repository.hpp"
 #include "database/database.hpp"
 #include "database/sqlite_statement.hpp"
 #include <sqlite3.h>
@@ -13,18 +14,20 @@ namespace { using Statement = SqliteStatement; }
 std::size_t MeasurementStore::record_measurements(const std::string& eui,const std::string& timestamp,
     const std::function<MeasurementValues(const json&)>& decode) {
     std::lock_guard<std::mutex> l(database_.mutex());
-    Statement profile(database_.handle(), "SELECT p.mappings FROM devices d JOIN profiles p ON p.id=d.profile WHERE d.deveui=? AND d.enabled=1");
-    profile.bind(1,eui);
-    if (!profile.step()) return 0;
-    auto values=decode(json::parse(profile.str(0)));
+    std::string profile_id;
+    {
+        Statement device(database_.handle(),"SELECT profile FROM devices WHERE deveui=? AND enabled=1");
+        device.bind(1,eui);
+        if (!device.step()) return 0;
+        profile_id=device.str(0);
+    }
+    auto values=decode(configuration_.profile_mappings(profile_id));
     if (values.empty()) return 0;
     std::size_t recorded=0;
     database_.exec("BEGIN IMMEDIATE");
     try {
         for (const auto& v : values) {
-            Statement known(database_.handle(),"SELECT 1 FROM quantities WHERE code=?");
-            known.bind(1,v.first);
-            if (!known.step()) continue;
+            if (!configuration_.has_quantity(v.first)) continue;
             Statement insert(database_.handle(), "INSERT INTO measurements(timestamp_utc,deveui,type,value) VALUES(?,?,?,?)");
             insert.bind(1,timestamp); insert.bind(2,eui); insert.bind(3,v.first); insert.bind(4,v.second); insert.step();
             ++recorded;

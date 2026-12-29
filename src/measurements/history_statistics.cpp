@@ -28,7 +28,7 @@ json source_statistics(const std::string& path,bool zigbee) {
 }
 
 json HistoryStatistics::collect() const {
-    auto lora=source_statistics(store_.path(),false);
+    auto lora=source_statistics(store_.lorawan_database().path(),false);
     auto zigbee=source_statistics(store_.zigbee_database().path(),true);
     auto total=lora.at("count").get<std::int64_t>()+zigbee.at("count").get<std::int64_t>();
     return {{"total",total},{"lorawan",std::move(lora)},{"zigbee",std::move(zigbee)}};
