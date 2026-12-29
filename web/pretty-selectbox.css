@@ -68,7 +68,7 @@
   background: var(--pretty-select-background, #fff);
   border: 1px solid var(--pretty-select-border, #aebdca);
   border-radius: var(--pretty-select-radius, 5px);
-  box-shadow: 0 4px 12px #17334b26;
+  box-shadow: 0 4px 12px var(--pretty-select-shadow-color, #17334b26);
 }
 
 .pretty-selectbox-list[hidden] { display: none; }
@@ -87,5 +87,5 @@
 
 .pretty-selectbox-option[aria-selected=true] { font-weight: 600; }
 .pretty-selectbox-option[aria-disabled=true] { opacity: .5; cursor: not-allowed; }
-.pretty-selectbox-error { display: block; color: #a32119; font-size: .85rem; }
+.pretty-selectbox-error { display: block; color: var(--pretty-select-error, #a32119); font-size: .85rem; }
 .pretty-selectbox-error[hidden] { display: none; }

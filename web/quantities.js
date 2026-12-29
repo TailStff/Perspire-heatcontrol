@@ -10,7 +10,6 @@ function editQuantity(q, creating = false) {
   $('#save-quantity').textContent = creating ? 'Créer la grandeur' : 'Enregistrer la grandeur';
   f.label.value = q?.label || ''; f.unit.value = q?.unit || '';
   f.display_min.value = q?.display_min ?? ''; f.display_max.value = q?.display_max ?? '';
-  f.display_max.setCustomValidity('');
   setQuantityIcon(q?.icon || 'other');
   quantityIconSelect.close(); notice(''); renderQuantities();
   $('#quantity-dialog').showModal();

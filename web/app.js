@@ -78,11 +78,8 @@ async function reloadDashboard(renderResources = true) {
     await Promise.all([reloadDevices(renderResources), reloadZigbeeDevices(renderResources), reloadQuantities(renderResources)]);
   } else {
     const data = await api('dashboard');
-    state.devices = data.devices; state.quantities = data.quantities;
-    const current = new Set(state.devices.map(d => d.sensorId));
-    for (const id of current) if (!state.knownDevices.has(id)) state.selectedDevices.add(id);
-    for (const id of state.selectedDevices) if (!current.has(id)) state.selectedDevices.delete(id);
-    state.knownDevices = current;
+    updateDashboardDevices(data.devices);
+    state.quantities = data.quantities;
   }
 }
 let dashboardUpdating = false;

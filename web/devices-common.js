@@ -1,13 +1,17 @@
 'use strict';
 
-function mergeDevices() {
-  state.devices = [...state.loraDevices, ...state.zigbeeDevices];
+// Select newly discovered devices while preserving existing user choices.
+function updateDashboardDevices(devices) {
+  state.devices = devices;
   const current = new Set(state.devices.map(d => d.sensorId));
   for (const id of current) if (!state.knownDevices.has(id)) state.selectedDevices.add(id);
   for (const id of state.selectedDevices) if (!current.has(id)) state.selectedDevices.delete(id);
   state.knownDevices = current;
 }
 
+function mergeDevices() {
+  updateDashboardDevices([...state.loraDevices, ...state.zigbeeDevices]);
+}
 
 // Render the shared columns and actions; protocols provide their own extra columns and deletion flow.
 function renderDeviceTable({body, devices, editingId = '', extra = () => [], edit, remove, columns, empty}) {
