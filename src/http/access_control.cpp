@@ -1,5 +1,6 @@
 #include "http/access_control.hpp"
 #include "http/http_utils.hpp"
+#include "http/web_assets.hpp"
 #include "auth.hpp"
 #include <charconv>
 #include <cstdint>
@@ -35,14 +36,9 @@ void HttpAccess::install(httplib::Server& server) {
                 }
             }
         }
-        if (req.method=="GET" && (req.path=="/" || req.path=="/app.js" || req.path=="/core.js" ||
-            req.path=="/ui-components.js" || req.path=="/devices-common.js" || req.path=="/profiles.js" || req.path=="/quantities.js" ||
-            req.path=="/lorawan-devices.js" || req.path=="/zigbee-devices.js" || req.path=="/lorawan-mqtt.js" || req.path=="/zigbee-mqtt.js" ||
-            req.path=="/users.js" || req.path=="/usb-export.js" ||
-            req.path=="/charts.js" || req.path=="/chart-adapter.js" || req.path=="/chart-navigation.js" ||
-            req.path=="/chart-controller.js" || req.path=="/chart-view.js" || req.path=="/locale.js" || req.path=="/backups.js" ||
-            req.path=="/style.css" || req.path=="/health" || req.path.rfind("/icons/",0)==0 ||
-            req.path.rfind("/menu-icons/",0)==0 || req.path.rfind("/interface-icon/",0)==0))
+        if (req.method=="GET" && (is_public_web_asset(req.path) || req.path=="/health" ||
+            req.path.rfind("/icons/",0)==0 || req.path.rfind("/menu-icons/",0)==0 ||
+            req.path.rfind("/interface-icon/",0)==0))
             return httplib::Server::HandlerResponse::Unhandled;
         if (req.method=="POST" && req.path=="/api/login") return httplib::Server::HandlerResponse::Unhandled;
         auto user=current_user(req);

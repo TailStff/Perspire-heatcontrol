@@ -125,6 +125,22 @@ test('drag handles and restore dashboard charts after tab changes in Chromium', 
     const chartVisible = "!!document.querySelector('#history .chart-view svg') && " +
       "document.querySelector('#history .chart-view').getClientRects().length > 0";
     await waitFor(chartVisible);
+    // Shared selection styles and responsive rules should agree across controls.
+    assert.equal(await evaluate(`(() => {
+      const filter = document.createElement('div'), label = document.createElement('label');
+      const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.checked = true;
+      filter.className = 'filter-options'; label.append(checkbox); filter.append(label);
+      const usb = document.createElement('div'); usb.className = 'usb-device selected';
+      document.body.append(filter, usb);
+      const same = getComputedStyle(label).backgroundColor === getComputedStyle(usb).backgroundColor &&
+        getComputedStyle(label).borderColor === getComputedStyle(usb).borderColor;
+      filter.remove(); usb.remove(); return same;
+    })()`), true);
+    await call('Emulation.setDeviceMetricsOverride', {width: 500, height: 900, deviceScaleFactor: 1, mobile: false});
+    assert.deepEqual(await evaluate(`([getComputedStyle(document.querySelector('header')).flexDirection,
+      getComputedStyle(document.querySelector('#main-nav')).gridTemplateColumns.split(' ').length,
+      getComputedStyle(document.querySelector('.chart-view')).borderRadius])`), ['column', 2, '4px']);
+    await call('Emulation.clearDeviceMetricsOverride');
     // Navigating one quantity must preserve the other chart's DOM and listeners.
     await waitFor("!!document.querySelector('[data-chart-view=HR] .chart-card')");
     await evaluate(`(() => {

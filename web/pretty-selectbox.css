@@ -76,7 +76,7 @@
 
 .pretty-selectbox-option {
   padding: .3rem .5rem;
-  border-radius: 4px;
+  border-radius: var(--pretty-select-option-radius, 4px);
   cursor: pointer;
   overflow-wrap: anywhere;
 }

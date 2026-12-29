@@ -8,6 +8,7 @@
 #include "http/measurement_routes.hpp"
 #include "http/http_utils.hpp"
 #include "http/access_control.hpp"
+#include "http/web_assets.hpp"
 #include "http/resource_routes.hpp"
 #include "http/lorawan_routes.hpp"
 #include "http/zigbee_routes.hpp"
@@ -48,23 +49,23 @@ struct HttpServer::Impl {
         register_lorawan_routes(server,store,mqtt_service);
         register_zigbee_routes(server,store,zigbee_mqtt);
         register_backup_routes(server,backups,auth,access,mqtt_service,zigbee_mqtt);
-        for (const auto& item : std::vector<std::pair<std::string,std::string>>{
-                 {"/","index.html"},{"/app[.]js","app.js"},{"/core[.]js","core.js"},
-                 {"/ui-components[.]js","ui-components.js"},{"/devices-common[.]js","devices-common.js"},
-                 {"/pretty-selectbox[.]js","pretty-selectbox.js"},{"/pretty-selectbox[.]css","pretty-selectbox.css"},
-                 {"/profiles[.]js","profiles.js"},{"/quantities[.]js","quantities.js"},
-                 {"/lorawan-devices[.]js","lorawan-devices.js"},{"/zigbee-devices[.]js","zigbee-devices.js"},
-                 {"/lorawan-mqtt[.]js","lorawan-mqtt.js"},{"/zigbee-mqtt[.]js","zigbee-mqtt.js"},
-                 {"/users[.]js","users.js"},{"/usb-export[.]js","usb-export.js"},
-                 {"/charts[.]js","charts.js"},{"/chart-adapter[.]js","chart-adapter.js"},{"/chart-navigation[.]js","chart-navigation.js"},
-                 {"/chart-controller[.]js","chart-controller.js"},{"/chart-view[.]js","chart-view.js"},
-                 {"/locale[.]js","locale.js"},{"/backups[.]js","backups.js"},{"/style[.]css","style.css"}}) {
-            server.Get(item.first,[file=item.second](const httplib::Request&,httplib::Response& res) {
+        auto register_asset=[this](const std::string& route,const std::string& file) {
+            server.Get(route,[file](const httplib::Request&,httplib::Response& res) {
                 auto type=file=="index.html" ? "text/html; charset=utf-8" :
                           file.size()>=3 && file.substr(file.size()-3)==".js" ? "application/javascript; charset=utf-8" : "text/css; charset=utf-8";
                 res.set_header("Cache-Control","no-store");
                 res.set_content(read_file("/app/web/"+file),type);
             });
+        };
+        register_asset("/","index.html");
+        for (auto asset : web_assets) {
+            // HTTP routes use regular expressions; match the filename's dot literally.
+            std::string route="/";
+            for (char c : asset) {
+                if (c=='.') route+="[.]";
+                else route+=c;
+            }
+            register_asset(route,std::string(asset));
         }
         server.Get("/icons/([a-z-]+)[.]svg",[](const httplib::Request& req,httplib::Response& res) {
             std::string id=req.matches[1];

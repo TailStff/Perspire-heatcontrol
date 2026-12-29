@@ -42,7 +42,6 @@
   --color-nav-selected-hover: #cfe8f2;
   --color-nav-hover-border: #80b8ce;
   --color-filter-hover: #f1f7fa;
-  --color-usb-selected: #eef8fb;
 
   /* États */
   --color-danger: #8f3026;
@@ -105,6 +104,8 @@
   --pretty-select-border: var(--color-border-input);
   --pretty-select-background: var(--color-surface);
   --pretty-select-accent: var(--color-accent);
+  --pretty-select-radius: var(--radius-control);
+  --pretty-select-option-radius: var(--radius-compact);
   --pretty-select-highlight: var(--color-selection);
   --pretty-select-shadow-color: var(--color-shadow-selectbox);
   --pretty-select-error: var(--color-validation-error);
@@ -115,6 +116,11 @@
   line-height: 1.5;
   --page-max: 1600px;
   --page-gutter: clamp(.65rem,2vw,2rem);
+  --radius-compact: 4px;
+  --radius-control: 5px;
+  --radius-panel: 6px;
+  --radius-card: 9px;
+  --radius-pill: 20px;
 }
 
 * {
@@ -141,7 +147,7 @@ main {
 section {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   padding: 1.3rem;
 }
 
@@ -156,7 +162,7 @@ section {
   background: var(--color-warning);
   color: var(--color-surface);
   padding: .3rem .7rem;
-  border-radius: 20px;
+  border-radius: var(--radius-pill);
   white-space: nowrap;
 }
 
@@ -201,7 +207,7 @@ section {
 #notice {
   padding: .7rem;
   background: var(--color-info-surface);
-  border-radius: 6px;
+  border-radius: var(--radius-panel);
 }
 
 #notice.error {
@@ -258,7 +264,7 @@ button,.btn {
   border: 1px solid var(--color-border-control);
   background: var(--color-surface);
   color: var(--color-text-control);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   padding: .32rem .65rem;
 }
 
@@ -275,7 +281,7 @@ button:not(:disabled):hover {
   border-color: var(--color-border-hover);
 }
 
-button:focus-visible {
+button:focus-visible,.chart-navigation-track input[type=range]:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
@@ -324,7 +330,7 @@ label {
 input,select,textarea {
   font: inherit;
   border: 1px solid var(--color-border-input);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   padding: .5rem;
   width: 100%;
   background: var(--color-surface);
@@ -555,7 +561,7 @@ header p {
   min-height: 44px;
   padding: .3rem .65rem .3rem .35rem;
   border: 1px solid var(--color-account-border);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   background: var(--color-account-surface);
   color: var(--color-surface);
   cursor: pointer;
@@ -649,7 +655,7 @@ header p {
   padding: .4rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 9px;
+  border-radius: var(--radius-card);
   box-shadow: 0 6px 20px var(--color-shadow-panel);
 }
 
@@ -703,7 +709,7 @@ nav {
   padding: .4rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border-radius: var(--radius-panel);
   box-shadow: 0 2px 8px var(--color-shadow-light);
 }
 
@@ -715,7 +721,7 @@ nav {
   min-height: 44px;
   padding: .5rem .7rem;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-compact);
   background: transparent;
   color: var(--color-text-secondary);
   font-size: .95rem;
@@ -796,7 +802,7 @@ nav {
   gap: .2rem;
   padding: .8rem 1rem;
   border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border-radius: var(--radius-panel);
   background: var(--color-surface-subtle);
 }
 
@@ -818,7 +824,7 @@ nav {
   width: min(480px,calc(100% - 2rem));
   max-height: calc(100% - 2rem);
   border: 1px solid var(--color-border-panel);
-  border-radius: 6px;
+  border-radius: var(--radius-panel);
   padding: 1.2rem;
   color: inherit;
   box-shadow: 0 12px 40px var(--color-shadow-dialog);
@@ -828,7 +834,7 @@ nav {
   padding: .55rem;
   background: var(--color-error-surface);
   color: var(--color-error-text);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
 }
 
 /* Sondes */
@@ -864,23 +870,17 @@ nav {
   gap: .45rem;
 }
 
-#device-rows .editing-device,#zigbee-rows .editing-device,#profile-rows .editing-profile,#user-rows .editing-user {
-  background: var(--color-selection);
-}
-
-#device-rows .editing-device th,#zigbee-rows .editing-device th,#profile-rows .editing-profile th,#user-rows .editing-user td:first-child {
-  box-shadow: inset 3px 0 var(--color-accent);
-}
-
-/* Grandeurs et sélection des icônes */
-
+#device-rows .editing-device,#zigbee-rows .editing-device,#profile-rows .editing-profile,#user-rows .editing-user,
 #quantity-rows .editing-quantity {
   background: var(--color-selection);
 }
 
-#quantity-rows .editing-quantity th {
+#device-rows .editing-device th,#zigbee-rows .editing-device th,#profile-rows .editing-profile th,
+#user-rows .editing-user td:first-child,#quantity-rows .editing-quantity th {
   box-shadow: inset 3px 0 var(--color-accent);
 }
+
+/* Grandeurs et sélection des icônes */
 
 .quantity-table-icon {
   display: inline-flex;
@@ -957,7 +957,7 @@ nav {
 .mapping-table {
   table-layout: fixed;
   border: 1px solid var(--color-border);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
 }
 
 .mapping-table th {
@@ -1034,7 +1034,7 @@ nav {
 
 .dashboard-filter {
   border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border-radius: var(--radius-compact);
   margin: .7rem 0;
   padding: .6rem .8rem .8rem;
   min-width: 0;
@@ -1060,7 +1060,7 @@ nav {
   height: 24px;
   padding: 0;
   border: 1px solid var(--color-border-control);
-  border-radius: 4px;
+  border-radius: var(--radius-compact);
   background: var(--color-surface);
   color: var(--color-text-secondary);
 }
@@ -1069,11 +1069,6 @@ nav {
   background: var(--color-nav-selected);
   border-color: var(--color-nav-hover-border);
   color: var(--color-nav-selected-text);
-}
-
-.filter-legend-actions .filter-icon-button:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
 }
 
 .interface-icon {
@@ -1115,7 +1110,7 @@ nav {
   align-items: center;
   gap: .35rem;
   border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border-radius: var(--radius-panel);
   padding: .25rem .55rem;
   font-size: .9rem;
   font-weight: 500;
@@ -1136,19 +1131,22 @@ nav {
   background: var(--color-filter-hover);
 }
 
-.filter-options label:has(> input:checked) {
+.filter-options label:has(> input:checked),.usb-device.selected {
   border-color: var(--color-accent);
   background: var(--color-selection);
   color: var(--color-selection-text);
   box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.filter-options label:has(> input:checked) {
   font-weight: 600;
 }
 
-.filter-options label:has(> input:checked):hover {
+.filter-options label:has(> input:checked):hover,.usb-device.selected:hover {
   background: var(--color-selection-hover);
 }
 
-.filter-options label:focus-within {
+.filter-options label:focus-within,.usb-device:has(.usb-choice input:focus-visible) {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
@@ -1173,7 +1171,7 @@ nav {
 .chart-view {
   margin: .75rem 0;
   border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border-radius: var(--radius-compact);
   padding: .7rem;
   min-width: 0;
 }
@@ -1217,7 +1215,7 @@ nav {
   right: 8px;
   top: 0;
   bottom: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-compact);
   background: var(--color-surface-preview);
   overflow: hidden;
 }
@@ -1265,7 +1263,7 @@ nav {
   width: 16px;
   height: 24px;
   border: 2px solid var(--color-accent);
-  border-radius: 4px;
+  border-radius: var(--radius-compact);
   background: var(--color-surface);
   pointer-events: auto;
   cursor: ew-resize;
@@ -1275,7 +1273,7 @@ nav {
   width: 12px;
   height: 20px;
   border: 2px solid var(--color-accent);
-  border-radius: 4px;
+  border-radius: var(--radius-compact);
   background: var(--color-surface);
   pointer-events: auto;
   cursor: ew-resize;
@@ -1286,8 +1284,6 @@ nav {
 }
 
 .chart-navigation-track input[type=range]:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
   z-index: 2;
 }
 
@@ -1313,7 +1309,7 @@ nav {
 
 .chart-card {
   border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border-radius: var(--radius-compact);
   padding: .85rem;
   margin: .75rem 0;
 }
@@ -1460,7 +1456,7 @@ nav {
   margin: 0;
   padding: .75rem;
   border: 1px dashed var(--color-border-input);
-  border-radius: 4px;
+  border-radius: var(--radius-compact);
   color: var(--color-text-muted);
 }
 
@@ -1469,15 +1465,9 @@ nav {
   gap: .45rem;
   align-content: start;
   border: 1px solid var(--color-border);
-  border-radius: 9px;
+  border-radius: var(--radius-card);
   padding: .7rem;
   background: var(--color-surface);
-}
-
-.usb-device.selected {
-  border-color: var(--color-accent);
-  background: var(--color-usb-selected);
-  box-shadow: inset 0 0 0 1px var(--color-accent);
 }
 
 .usb-choice {
@@ -1517,7 +1507,7 @@ nav {
 .usb-badge {
   font-size: .72rem;
   font-weight: 600;
-  border-radius: 20px;
+  border-radius: var(--radius-pill);
   padding: .18rem .5rem;
   white-space: nowrap;
   background: var(--color-usb-neutral);
@@ -1545,11 +1535,6 @@ nav {
   padding: .25rem .55rem;
 }
 
-.usb-device button:disabled {
-  opacity: .55;
-  cursor: not-allowed;
-}
-
 /* Sauvegardes */
 
 .backup-panels {
@@ -1565,7 +1550,7 @@ nav {
   margin: .5rem 0;
   padding: 1rem;
   border: 1px solid var(--color-border);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
 }
 
 .backup-options {
@@ -1582,15 +1567,6 @@ nav {
 @media(max-width:800px) {
   .backup-panels {
     grid-template-columns: minmax(0,1fr);
-  }
-}
-
-@media(max-width:480px) {
-  .chart-view {
-    padding: .45rem;
-  }
-  .chart-navigation-button {
-    padding: .2rem .35rem;
   }
 }
 
@@ -1634,7 +1610,7 @@ nav {
     gap: .4rem;
     padding: .5rem;
     border: 1px solid var(--color-border);
-    border-radius: 5px;
+    border-radius: var(--radius-control);
     margin-bottom: .4rem;
   }
   .mapping-table td,.mapping-table td:last-child {
@@ -1659,14 +1635,21 @@ nav {
   .mapping-table td:last-child {
     align-self: end;
   }
-}
 
-@media(max-width:550px) {
   .session-controls {
     width: 100%;
     justify-content: space-between;
   }
   #session-name {
     max-width: min(40vw,15rem);
+  }
+}
+
+@media(max-width:480px) {
+  .chart-view {
+    padding: .45rem;
+  }
+  .chart-navigation-button {
+    padding: .2rem .35rem;
   }
 }

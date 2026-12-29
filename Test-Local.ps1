@@ -99,13 +99,16 @@ try {
                 }
             } finally { $asset.Dispose() }
         }
-        foreach ($script in @('locale', 'charts', 'chart-adapter', 'chart-navigation', 'chart-controller', 'chart-view',
-            'core', 'ui-components', 'devices-common', 'profiles', 'quantities', 'lorawan-devices', 'zigbee-devices',
-            'lorawan-mqtt', 'zigbee-mqtt', 'users', 'usb-export', 'backups', 'app')) {
-            $asset = $client.GetAsync("$base/$script.js").GetAwaiter().GetResult()
+        # Every script and stylesheet referenced by the login page must be public.
+        $assets = [regex]::Matches($content, '(?:src|href)="/([^"]+\.(?:js|css))"')
+        if ($assets.Count -eq 0) { throw 'Aucune ressource web détectée dans la page.' }
+        foreach ($match in $assets) {
+            $name = $match.Groups[1].Value
+            $type = if ($name.EndsWith('.js')) { 'application/javascript' } else { 'text/css' }
+            $asset = $client.GetAsync("$base/$name").GetAwaiter().GetResult()
             try {
-                if ([int]$asset.StatusCode -ne 200 -or $asset.Content.Headers.ContentType.MediaType -ne 'application/javascript') {
-                    throw "Script inaccessible : $script.js"
+                if ([int]$asset.StatusCode -ne 200 -or $asset.Content.Headers.ContentType.MediaType -ne $type) {
+                    throw "Ressource web inaccessible sans connexion : $name"
                 }
             } finally { $asset.Dispose() }
         }
